@@ -4718,404 +4718,8 @@
         "5 days",
         "Testing"
       ],
-      "active": true,
+      "active": false,
       "created_at": "2026-10-23T07:33:42.741Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-23T07:34:17.115Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-23T07:35:53.963Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-23T07:37:20.077Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-23T07:38:34.951Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T08:57:21.204Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T10:42:38.555Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T13:34:53.972Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T13:36:01.731Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T13:36:57.836Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T13:38:55.670Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-24T13:42:39.954Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-25T08:47:02.829Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-25T08:47:40.331Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-25T08:48:24.278Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-25T10:05:25.608Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-25T10:07:38.442Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-26T07:55:48.053Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-26T09:29:51.590Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-26T09:30:32.673Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-26T10:39:07.191Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-28T17:39:28.273Z"
-    },
-    {
-      "id": "pkg_test_pro_1000",
-      "name": "Pro Test Sprint",
-      "price": 1000,
-      "duration_days": 5,
-      "platform_fee": 500,
-      "media_spend": 500,
-      "platforms": [
-        "Facebook",
-        "Instagram"
-      ],
-      "features": [
-        "5 days",
-        "Testing"
-      ],
-      "active": true,
-      "created_at": "2026-10-28T18:21:32.832Z"
     }
   ],
   "campaigns": [
@@ -5331,18 +4935,30 @@
       "total_budget": 1537,
       "start_at": "2026-10-28T18:21:32.859Z",
       "end_at": "2026-11-02T18:21:32.859Z",
-      "status": "PAYMENT_CONFIRMED",
+      "status": "UNDER_REVIEW",
       "meta_campaign_id": null,
       "meta_adset_id": null,
       "meta_creative_id": null,
       "meta_ad_id": null,
       "meta_account_id": "act_1627260695520511",
-      "meta_status_message": "Payment confirmed. Awaiting Meta review.",
+      "meta_status_message": "Pre-flight validation passed in Safe Dry-Run Mode. Campaign configuration, creative, targeting, and budget are verified. Live Meta ad delivery remains safely held until production activation prerequisites are verified.",
       "rejection_reason": null,
       "error_details": null,
       "created_at": "2026-10-28T18:21:32.859Z",
-      "updated_at": "2026-10-28T18:21:38.954Z",
-      "queue_status": "QUEUED"
+      "updated_at": "2026-12-19T20:15:56.135Z",
+      "queue_status": "COMPLETED",
+      "retry_count": 0,
+      "next_retry_at": "2026-12-19T20:15:55.738Z",
+      "last_retry_at": "2026-12-19T20:15:55.775Z",
+      "budget_breakdown": {
+        "platform_fee": 200,
+        "media_spend": 1337,
+        "daily_media_spend": 95.5,
+        "min_daily_media_spend": 85,
+        "currency": "INR",
+        "recommended_duration_days": 15,
+        "recommended_topup_amount": 0
+      }
     },
     {
       "id": "smap_cmp_low_1793211697045",
@@ -5385,18 +5001,30 @@
       "total_budget": 549,
       "start_at": "2026-10-28T18:21:32.859Z",
       "end_at": "2026-11-02T18:21:32.859Z",
-      "status": "PAYMENT_CONFIRMED",
+      "status": "UNDER_REVIEW",
       "meta_campaign_id": null,
       "meta_adset_id": null,
       "meta_creative_id": null,
       "meta_ad_id": null,
       "meta_account_id": "act_1627260695520511",
-      "meta_status_message": "Duration adjusted to 3 days with customer approval. Re-queued for Meta submission.",
+      "meta_status_message": "Pre-flight validation passed in Safe Dry-Run Mode. Campaign configuration, creative, targeting, and budget are verified. Live Meta ad delivery remains safely held until production activation prerequisites are verified.",
       "rejection_reason": null,
       "error_details": null,
       "created_at": "2026-10-28T18:21:32.859Z",
-      "updated_at": "2026-10-28T18:21:37.535Z",
-      "queue_status": "QUEUED"
+      "updated_at": "2026-12-19T20:15:56.238Z",
+      "queue_status": "COMPLETED",
+      "retry_count": 0,
+      "next_retry_at": "2026-12-19T20:15:55.788Z",
+      "last_retry_at": "2026-12-19T20:15:55.828Z",
+      "budget_breakdown": {
+        "platform_fee": 200,
+        "media_spend": 349,
+        "daily_media_spend": 116.33333333333333,
+        "min_daily_media_spend": 85,
+        "currency": "INR",
+        "recommended_duration_days": 4,
+        "recommended_topup_amount": 0
+      }
     },
     {
       "id": "smap_cmp_q_1793211695921",
@@ -5559,20 +5187,30 @@
       "total_budget": 200,
       "start_at": "2026-10-28T18:21:30.763Z",
       "end_at": "2026-11-02T18:21:30.763Z",
-      "status": "PAYMENT_CONFIRMED",
+      "status": "BUDGET_ADJUSTMENT_REQUIRED",
       "meta_campaign_id": null,
       "meta_adset_id": null,
       "meta_creative_id": null,
       "meta_ad_id": null,
       "meta_account_id": "act_1627260695520511",
-      "meta_status_message": "Queued in SMAP background worker for automated Meta submission...",
+      "meta_status_message": "Meta Budget Validation Blocked: Allocated daily media budget is ₹20.00/day (total media allocation ₹100 over 5 days), which is below Meta's required minimum daily budget of ₹85.00/day for INR accounts (IMPRESSIONS).",
       "rejection_reason": null,
-      "error_details": null,
+      "error_details": "Meta Budget Validation Blocked: Allocated daily media budget is ₹20.00/day (total media allocation ₹100 over 5 days), which is below Meta's required minimum daily budget of ₹85.00/day for INR accounts (IMPRESSIONS).",
       "created_at": "2026-10-28T18:21:30.763Z",
-      "updated_at": "2026-10-28T18:21:30.862Z",
-      "queue_status": "QUEUED",
+      "updated_at": "2026-12-19T20:15:56.497Z",
+      "queue_status": "COMPLETED",
       "retry_count": 0,
-      "next_retry_at": null
+      "next_retry_at": "2026-12-19T20:15:55.835Z",
+      "last_retry_at": "2026-12-19T20:15:56.178Z",
+      "budget_breakdown": {
+        "platform_fee": 100,
+        "media_spend": 100,
+        "daily_media_spend": 20,
+        "min_daily_media_spend": 85,
+        "currency": "INR",
+        "recommended_duration_days": 1,
+        "recommended_topup_amount": 325
+      }
     },
     {
       "id": "smap_cmp_1793211687560_9rs08g",
@@ -56764,6 +56402,137 @@
   ],
   "system_logs": [
     {
+      "id": "log_1797711356512_l7mmhj",
+      "category": "QUEUE",
+      "level": "WARN",
+      "message": "Campaign smap_cmp_1793211690763_17apr7 requires customer budget/duration adjustment: Meta Budget Validation Blocked: Allocated daily media budget is ₹20.00/day (total media allocation ₹100 over 5 days), which is below Meta's required minimum daily budget of ₹85.00/day for INR accounts (IMPRESSIONS).",
+      "created_at": "2026-12-19T20:15:56.512Z"
+    },
+    {
+      "id": "log_1797711356480_e08g0l",
+      "category": "META_API",
+      "level": "WARN",
+      "message": "Campaign smap_cmp_1793211690763_17apr7 failed pre-flight validation: Daily media spend (₹20.00/day) is below Meta minimum daily budget floor of ₹85.00/day (8500 paise)",
+      "created_at": "2026-12-19T20:15:56.480Z"
+    },
+    {
+      "id": "log_1797711356255_of1jyp",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Campaign smap_cmp_low_1793211697045 passed pre-flight validation in safe dry-run mode.",
+      "created_at": "2026-12-19T20:15:56.255Z"
+    },
+    {
+      "id": "log_1797711356218_48xzh6",
+      "category": "META_API",
+      "level": "INFO",
+      "message": "Campaign submission held safely in Dry-Run mode for campaign smap_cmp_low_1793211697045: Real campaign submissions to Meta are safely disabled (META_LIVE_SUBMISSIONS_ENABLED is not true). No campaigns will be launched, and no money will be spent on Meta until the owner verifies production access and explicitly enables this flag.",
+      "created_at": "2026-12-19T20:15:56.218Z"
+    },
+    {
+      "id": "log_1797711356196_ivcrrc",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Worker started processing campaign smap_cmp_1793211690763_17apr7 (attempt 1/4)",
+      "created_at": "2026-12-19T20:15:56.196Z"
+    },
+    {
+      "id": "log_1797711356157_1ffjax",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Campaign smap_cmp_topup_1793211698833 passed pre-flight validation in safe dry-run mode.",
+      "created_at": "2026-12-19T20:15:56.157Z"
+    },
+    {
+      "id": "log_1797711356118_6nn7ox",
+      "category": "META_API",
+      "level": "INFO",
+      "message": "Campaign submission held safely in Dry-Run mode for campaign smap_cmp_topup_1793211698833: Real campaign submissions to Meta are safely disabled (META_LIVE_SUBMISSIONS_ENABLED is not true). No campaigns will be launched, and no money will be spent on Meta until the owner verifies production access and explicitly enables this flag.",
+      "created_at": "2026-12-19T20:15:56.118Z"
+    },
+    {
+      "id": "log_1797711355847_q9wsoa",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Worker started processing campaign smap_cmp_low_1793211697045 (attempt 1/4)",
+      "created_at": "2026-12-19T20:15:55.847Z"
+    },
+    {
+      "id": "log_1797711355798_fi56bw",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Worker started processing campaign smap_cmp_topup_1793211698833 (attempt 1/4)",
+      "created_at": "2026-12-19T20:15:55.798Z"
+    },
+    {
+      "id": "log_1797711353850_klkzwq",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Campaign smap_cmp_1793211690763_17apr7 enqueued (delay: 2000ms, retry: 0)",
+      "details": {
+        "queueLength": 3,
+        "executeAt": "2026-12-19T20:15:55.835Z"
+      },
+      "created_at": "2026-12-19T20:15:53.850Z"
+    },
+    {
+      "id": "log_1797711353820_d7lxzs",
+      "category": "QUEUE",
+      "level": "WARN",
+      "message": "Crash Recovery: Re-enqueuing interrupted campaign smap_cmp_1793211690763_17apr7 (status: PAYMENT_CONFIRMED, queue_status: QUEUED)",
+      "created_at": "2026-12-19T20:15:53.820Z"
+    },
+    {
+      "id": "log_1797711353804_cuvkcs",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Campaign smap_cmp_low_1793211697045 enqueued (delay: 2000ms, retry: 0)",
+      "details": {
+        "queueLength": 2,
+        "executeAt": "2026-12-19T20:15:55.788Z"
+      },
+      "created_at": "2026-12-19T20:15:53.804Z"
+    },
+    {
+      "id": "log_1797711353773_xolaxd",
+      "category": "QUEUE",
+      "level": "WARN",
+      "message": "Crash Recovery: Re-enqueuing interrupted campaign smap_cmp_low_1793211697045 (status: PAYMENT_CONFIRMED, queue_status: QUEUED)",
+      "created_at": "2026-12-19T20:15:53.773Z"
+    },
+    {
+      "id": "log_1797711353755_g1u4ik",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Campaign smap_cmp_topup_1793211698833 enqueued (delay: 2000ms, retry: 0)",
+      "details": {
+        "queueLength": 1,
+        "executeAt": "2026-12-19T20:15:55.738Z"
+      },
+      "created_at": "2026-12-19T20:15:53.755Z"
+    },
+    {
+      "id": "log_1797711353721_mo92ho",
+      "category": "QUEUE",
+      "level": "WARN",
+      "message": "Crash Recovery: Re-enqueuing interrupted campaign smap_cmp_topup_1793211698833 (status: PAYMENT_CONFIRMED, queue_status: QUEUED)",
+      "created_at": "2026-12-19T20:15:53.721Z"
+    },
+    {
+      "id": "log_1797711353699_jtid7f",
+      "category": "QUEUE",
+      "level": "INFO",
+      "message": "Starting Campaign Submission Background Queue Service",
+      "created_at": "2026-12-19T20:15:53.699Z"
+    },
+    {
+      "id": "log_1797711353670_xik15d",
+      "category": "SCHEDULER",
+      "level": "INFO",
+      "message": "Campaign expiry background scheduler started (check interval: 30s)",
+      "created_at": "2026-12-19T20:15:53.670Z"
+    },
+    {
       "id": "log_1793211701841_87eqom",
       "category": "QUEUE",
       "level": "INFO",
@@ -66205,153 +65974,6 @@
       "level": "WARN",
       "message": "Campaign smap_cmp_topup_1792849139630 requires customer budget/duration adjustment: Meta Budget Validation Blocked: Allocated daily media budget is ₹24.93/day (total media allocation ₹349 over 14 days), which is below Meta's required minimum daily budget of ₹95.46/day for INR accounts (IMPRESSIONS).",
       "created_at": "2026-10-24T13:42:17.466Z"
-    },
-    {
-      "id": "log_1792849337436_dx7v1y",
-      "category": "META_API",
-      "level": "WARN",
-      "message": "Campaign smap_cmp_topup_1792849139630 failed pre-flight validation: Daily media spend (₹24.93/day) is below Meta minimum daily budget floor of ₹95.46/day (9546 paise)",
-      "created_at": "2026-10-24T13:42:17.436Z"
-    },
-    {
-      "id": "log_1792849337078_6awth8",
-      "category": "META_API",
-      "level": "INFO",
-      "message": "Successfully created paused Meta Campaign: 120251894404570295",
-      "created_at": "2026-10-24T13:42:17.078Z"
-    },
-    {
-      "id": "log_1792849337048_9kdlsc",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Worker started processing campaign smap_cmp_topup_1792849139630 (attempt 1/4)",
-      "created_at": "2026-10-24T13:42:17.048Z"
-    },
-    {
-      "id": "log_1792849337007_kkubzq",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Worker started processing campaign cmp_stuck_1792849334930 (attempt 1/4)",
-      "created_at": "2026-10-24T13:42:17.007Z"
-    },
-    {
-      "id": "log_1792849336141_ss60vh",
-      "category": "META_API",
-      "level": "INFO",
-      "message": "Creating non-delivering draft campaign on Meta for SMAP campaign smap_cmp_1792849336141_5jfegx",
-      "created_at": "2026-10-24T13:42:16.141Z"
-    },
-    {
-      "id": "log_1792849336081_jz8g49",
-      "category": "ADMIN",
-      "level": "INFO",
-      "message": "Allocated one-time owner promotional credit of ₹50000 to verified owner sahil272025@gmail.com. New balance: ₹50000",
-      "details": {
-        "userId": "usr_owner_sahil272025",
-        "amount": 50000,
-        "balanceBefore": 0,
-        "balanceAfter": 50000,
-        "txId": "wtx_promo_owner_1792849336050_e6wnme"
-      },
-      "created_at": "2026-10-24T13:42:16.081Z"
-    },
-    {
-      "id": "log_1792849335998_3zgalc",
-      "category": "AUTH",
-      "level": "INFO",
-      "message": "User profile updated: customer_1792849335826@example.com",
-      "details": {
-        "userId": "usr_email_1792849335950_yb1y0v"
-      },
-      "created_at": "2026-10-24T13:42:15.998Z"
-    },
-    {
-      "id": "log_1792849335965_ewtf1m",
-      "category": "AUTH",
-      "level": "INFO",
-      "message": "New user registered with email/password: customer_1792849335826@example.com",
-      "details": {
-        "userId": "usr_email_1792849335950_yb1y0v"
-      },
-      "created_at": "2026-10-24T13:42:15.965Z"
-    },
-    {
-      "id": "log_1792849335811_aoigbo",
-      "category": "AUTH",
-      "level": "INFO",
-      "message": "User logged in with email/password: sahil272025@gmail.com",
-      "details": {
-        "userId": "usr_owner_sahil272025"
-      },
-      "created_at": "2026-10-24T13:42:15.811Z"
-    },
-    {
-      "id": "log_1792849335654_7lhrxe",
-      "category": "QUEUE",
-      "level": "WARN",
-      "message": "Campaign cmp_queue_test_1792849334871 requires customer budget/duration adjustment: Meta Budget Validation Blocked: Allocated daily media budget is ₹20.00/day (total media allocation ₹100 over 5 days), which is below Meta's required minimum daily budget of ₹95.46/day for INR accounts (IMPRESSIONS).",
-      "created_at": "2026-10-24T13:42:15.654Z"
-    },
-    {
-      "id": "log_1792849335623_5frlsk",
-      "category": "META_API",
-      "level": "WARN",
-      "message": "Campaign cmp_queue_test_1792849334871 failed pre-flight validation: Daily media spend (₹20.00/day) is below Meta minimum daily budget floor of ₹95.46/day (9546 paise)",
-      "created_at": "2026-10-24T13:42:15.623Z"
-    },
-    {
-      "id": "log_1792849335180_u1epuv",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Worker started processing campaign cmp_queue_test_1792849334871 (attempt 1/4)",
-      "created_at": "2026-10-24T13:42:15.180Z"
-    },
-    {
-      "id": "log_1792849335150_vaybq1",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Campaign smap_cmp_1792849030652_wvhv3b enqueued (delay: 2000ms, retry: 0)",
-      "details": {
-        "queueLength": 6,
-        "executeAt": "2026-10-24T13:42:17.136Z"
-      },
-      "created_at": "2026-10-24T13:42:15.150Z"
-    },
-    {
-      "id": "log_1792849335121_n0u47x",
-      "category": "QUEUE",
-      "level": "WARN",
-      "message": "Crash Recovery: Re-enqueuing interrupted campaign smap_cmp_1792849030652_wvhv3b (status: PAYMENT_CONFIRMED, queue_status: PROCESSING)",
-      "created_at": "2026-10-24T13:42:15.121Z"
-    },
-    {
-      "id": "log_1792849335106_dyctgu",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Campaign smap_cmp_1792849134016_yb7qvh enqueued (delay: 2000ms, retry: 0)",
-      "details": {
-        "queueLength": 5,
-        "executeAt": "2026-10-24T13:42:17.091Z"
-      },
-      "created_at": "2026-10-24T13:42:15.106Z"
-    },
-    {
-      "id": "log_1792849335075_ok68kn",
-      "category": "QUEUE",
-      "level": "WARN",
-      "message": "Crash Recovery: Re-enqueuing interrupted campaign smap_cmp_1792849134016_yb7qvh (status: PAYMENT_CONFIRMED, queue_status: QUEUED)",
-      "created_at": "2026-10-24T13:42:15.075Z"
-    },
-    {
-      "id": "log_1792849335058_06zfx7",
-      "category": "QUEUE",
-      "level": "INFO",
-      "message": "Campaign smap_cmp_low_1792849139204 enqueued (delay: 2000ms, retry: 0)",
-      "details": {
-        "queueLength": 4,
-        "executeAt": "2026-10-24T13:42:17.043Z"
-      },
-      "created_at": "2026-10-24T13:42:15.058Z"
     }
   ],
   "wallet_transactions": [

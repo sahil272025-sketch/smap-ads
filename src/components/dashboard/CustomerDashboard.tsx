@@ -1,28 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Campaign, Payment } from '../../types';
 import { api } from '../../lib/api';
 import { AddFundsModal } from './AddFundsModal';
+import { MegaphoneArtwork, WalletArtwork, MetaLoopIcon } from './DashboardArtwork';
 import {
   Plus,
   ArrowRight,
   ShieldCheck,
-  Layers,
+  Users,
   Play,
   Clock,
-  CheckCircle2,
+  Check,
   Wallet,
   BarChart3,
   ChevronRight,
   ChevronDown,
-  Crown,
-  Send,
-  Rocket,
-  Briefcase,
-  Gem,
-  Check,
-  ExternalLink,
-  Box,
+  Bell,
+  History,
+  TrendingUp,
 } from 'lucide-react';
 
 interface CustomerDashboardProps {
@@ -31,10 +27,17 @@ interface CustomerDashboardProps {
   onSelectPackage?: (pkgId: string) => void;
 }
 
+const WEEK_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DEFAULT_BAR_HEIGHTS = [28, 42, 34, 52, 74, 48, 56];
+
+const PERIOD_LABELS: Record<'7d' | '30d' | 'all', string> = {
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+  all: 'All Time',
+};
+
 export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
   onNavigate,
-  onOpenCampaign,
-  onSelectPackage,
 }) => {
   const { user, metaConnection } = useAuth();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -42,216 +45,291 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [showAddFundsModal, setShowAddFundsModal] = useState(false);
   const [selectedQuickAmount, setSelectedQuickAmount] = useState<number | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
-  const [analyticsPeriod, setAnalyticsPeriod] = useState<'7d' | '30d' | 'all'>('7d');
+  const [spendPeriod, setSpendPeriod] = useState<'7d' | '30d' | 'all'>('7d');
+  const [perfPeriod, setPerfPeriod] = useState<'7d' | '30d' | 'all'>('7d');
+  const [spendMenuOpen, setSpendMenuOpen] = useState(false);
+  const [perfMenuOpen, setPerfMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [hoveredBar, setHoveredBar] = useState<number | null>(null);
 
-  useEffect(() => {
+  const notifRef = useRef<HTMLDivElement>(null);
+  const spendMenuRef = useRef<HTMLDivElement>(null);
+  const perfMenuRef = useRef<HTMLDivElement>(null);
+
+  const loadDashboardData = () => {
     Promise.all([api.getCampaigns(), api.getPayments(), api.getWalletBalance()])
       .then(([cmpRes, payRes, walRes]) => {
         setCampaigns(cmpRes.campaigns || []);
         setPayments(payRes.payments || []);
         setWalletBalance(walRes.balance || 0);
       })
-      .catch((err) => console.error('Dashboard load error', err))
-      .finally(() => setLoading(false));
+      .catch((err) => console.error('Dashboard load error', err));
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+    const handleWalletUpdated = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (typeof detail?.balance === 'number') {
+        setWalletBalance(detail.balance);
+      } else {
+        api.getWalletBalance().then((res) => setWalletBalance(res.balance || 0)).catch(() => {});
+      }
+    };
+    window.addEventListener('wallet_updated', handleWalletUpdated);
+    return () => {
+      window.removeEventListener('wallet_updated', handleWalletUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+      if (spendMenuRef.current && !spendMenuRef.current.contains(e.target as Node)) {
+        setSpendMenuOpen(false);
+      }
+      if (perfMenuRef.current && !perfMenuRef.current.contains(e.target as Node)) {
+        setPerfMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
   const totalCampaigns = campaigns.length;
   const activeCampaigns = campaigns.filter((c) => c.status === 'ACTIVE').length;
   const pendingCampaigns = campaigns.filter((c) =>
-    ['DRAFT', 'PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'SUBMITTING', 'UNDER_REVIEW'].includes(c.status)
+    ['DRAFT', 'PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'SUBMITTING', 'UNDER_REVIEW', 'PENDING_REVIEW'].includes(c.status)
   ).length;
   const completedCampaigns = campaigns.filter((c) => c.status === 'COMPLETED').length;
 
   // Meta advertising spend only. Razorpay wallet top-ups (WALLET_TOPUP / wallet_topup)
   // are customer balance funding and must NOT be counted as ad spend.
-  // Meta "Total Spent" remains ₹0 until an actual Meta campaign spends money.
   const campaignPayments = payments.filter(
     (p) =>
       p.status === 'PAID' &&
       p.campaign_id !== 'WALLET_TOPUP' &&
       p.package_id !== 'wallet_topup'
   );
-  const totalSpent = campaignPayments.reduce((sum, p) => sum + p.amount, 0);
+  const nowMs = Date.now();
+  const filteredSpendPayments = campaignPayments.filter((p) => {
+    if (spendPeriod === 'all') return true;
+    const paidTime = new Date(p.paid_at || p.created_at).getTime();
+    if (!Number.isFinite(paidTime)) return true;
+    const days = spendPeriod === '7d' ? 7 : 30;
+    return nowMs - paidTime <= days * 24 * 60 * 60 * 1000;
+  });
+  const totalSpent = filteredSpendPayments.reduce((sum, p) => sum + p.amount, 0);
+
+  // Build daily points across Mon-Sun
+  const daySpend = WEEK_LABELS.map((_, idx) => {
+    const jsDay = idx === 6 ? 0 : idx + 1;
+    return filteredSpendPayments
+      .filter((p) => {
+        const d = new Date(p.paid_at || p.created_at);
+        return !Number.isNaN(d.getTime()) && d.getDay() === jsDay;
+      })
+      .reduce((sum, p) => sum + p.amount, 0);
+  });
+  const maxDaySpend = Math.max(1, ...daySpend);
+  const spendNodeY = WEEK_LABELS.map((_, idx) => {
+    if (totalSpent <= 0) return 30;
+    return 30 - Math.round((daySpend[idx] / maxDaySpend) * 20);
+  });
+
+  // Compute Campaign Performance bars (uses default visual silhouette matching screenshot when no active spend exists)
+  const barValues = WEEK_LABELS.map((_, idx) => {
+    const jsDay = idx === 6 ? 0 : idx + 1;
+    const dayCampaigns = campaigns.filter((c) => {
+      if (perfPeriod !== 'all') {
+        const ct = new Date(c.created_at).getTime();
+        const limit = (perfPeriod === '7d' ? 7 : 30) * 24 * 60 * 60 * 1000;
+        if (Number.isFinite(ct) && nowMs - ct > limit) return false;
+      }
+      const d = new Date(c.created_at);
+      return !Number.isNaN(d.getTime()) && d.getDay() === jsDay;
+    }).length;
+    return dayCampaigns;
+  });
+  const hasRealPerfBars = barValues.some((v) => v > 0);
+  const maxPerfVal = Math.max(1, ...barValues);
+  const renderedBars = WEEK_LABELS.map((label, idx) => ({
+    label,
+    value: barValues[idx],
+    heightPct: hasRealPerfBars
+      ? Math.max(20, Math.round((barValues[idx] / maxPerfVal) * 90))
+      : DEFAULT_BAR_HEIGHTS[idx],
+  }));
 
   const displayName = user?.name || 'Sahil Gupta';
-
-  const packages = [
-    {
-      id: 'pkg_starter_200',
-      name: 'Starter Sprint',
-      price: 200,
-      duration: '5 Days Active Run',
-      icon: <Send className="h-4 w-4" />,
-      popular: false,
-      features: [
-        'Facebook + Instagram ads',
-        'Target audience setup',
-        'Campaign management',
-        'Live status tracking',
-        'Instant UPI checkout',
-      ],
-    },
-    {
-      id: 'pkg_growth_399',
-      name: 'Growth Accelerate',
-      price: 399,
-      duration: '10 Days Active Run',
-      icon: <Rocket className="h-4 w-4 text-purple-400" />,
-      popular: true,
-      features: [
-        'Facebook + Instagram ads',
-        'Target audience setup',
-        'Campaign management',
-        'Live status tracking',
-        'Instant UPI checkout',
-      ],
-    },
-    {
-      id: 'pkg_pro_549',
-      name: 'Business Pro',
-      price: 549,
-      duration: '14 Days Active Run',
-      icon: <Briefcase className="h-4 w-4" />,
-      popular: false,
-      features: [
-        'Facebook + Instagram ads',
-        'Target audience setup',
-        'Campaign management',
-        'Live status tracking',
-        'Instant UPI checkout',
-      ],
-    },
-    {
-      id: 'pkg_scale_749',
-      name: 'Enterprise Scale',
-      price: 749,
-      duration: '30 Days Active Run',
-      icon: <Gem className="h-4 w-4" />,
-      popular: false,
-      features: [
-        'Facebook + Instagram ads',
-        'Target audience setup',
-        'Campaign management',
-        'Live status tracking',
-        'Instant UPI checkout',
-      ],
-    },
-  ];
-
-  const handleChoosePackage = (pkgId: string) => {
-    if (onSelectPackage) {
-      onSelectPackage(pkgId);
-    }
-    onNavigate('create-ad');
-  };
+  const formattedBalance = walletBalance.toFixed(2);
+  const totalPct = totalCampaigns > 0 ? Math.min(100, Math.round((totalCampaigns / Math.max(1, totalCampaigns)) * 100)) : 0;
+  const activePct = totalCampaigns > 0 ? Math.round((activeCampaigns / totalCampaigns) * 100) : 0;
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
-      
-      {/* 1. Welcome Section with FB & IG Glassy Badges */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pt-2">
-        <div className="space-y-1.5 max-w-xl">
-          <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-            Welcome back,
-          </p>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <span>{displayName}</span>
-            <span className="text-2xl sm:text-3xl">👋</span>
+    <div className="relative space-y-4 pb-8 text-white">
+      {/* Subtle sweeping purple ambient wave in top-right behind header */}
+      <div className="pointer-events-none fixed right-0 top-0 -z-0 h-[360px] w-[520px] overflow-hidden opacity-55">
+        <svg viewBox="0 0 520 360" fill="none" className="h-full w-full" aria-hidden="true">
+          <defs>
+            <radialGradient id="topRightGlow" cx="72%" cy="22%" r="60%">
+              <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.45" />
+              <stop offset="55%" stopColor="#3B0764" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="520" height="360" fill="url(#topRightGlow)" />
+          <path
+            d="M210 215C295 165 375 112 480 0"
+            stroke="#9333EA"
+            strokeOpacity="0.22"
+            strokeWidth="1.5"
+          />
+        </svg>
+      </div>
+
+      {/* 1. Welcome Header Row */}
+      <div className="relative z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1 pb-1">
+        <div className="space-y-0.5">
+          <h1 className="flex items-center gap-2.5 text-[28px] sm:text-[34px] font-bold tracking-tight text-white leading-tight">
+            <span>Welcome Back!</span>
+            <span className="text-[28px] sm:text-[32px]" aria-hidden="true">👋</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Manage your Facebook & Instagram advertising campaigns with SMAP. Reach the right audience and grow your business.
+          <div className="text-[19px] sm:text-[22px] font-semibold text-[#A855F7] leading-snug">
+            {displayName}
+          </div>
+          <p className="text-[13px] sm:text-[14px] text-zinc-300/85 pt-0.5">
+            Manage your Facebook &amp; Instagram ads and track your performance.
           </p>
         </div>
 
-        {/* 3D Glassy Facebook & Instagram Showcase Badges */}
-        <div className="flex items-center gap-3 self-start md:self-center">
-          <div className="relative group">
-            <div className="absolute -inset-1 rounded-2xl bg-purple-600/30 blur-lg group-hover:bg-purple-600/50 transition-all opacity-70"></div>
-            <div className="relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-[#0D121F]/90 shadow-xl backdrop-blur-md">
-              <svg className="h-7 w-7 sm:h-8 sm:w-8 text-slate-900 dark:text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-            </div>
-          </div>
+        {/* Right circular icons: Facebook, Instagram, Notification Bell */}
+        <div className="flex items-center gap-3 self-start sm:self-center shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            aria-label="Manage Facebook Account"
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.15] bg-[#0B0914]/90 text-white hover:border-purple-400/50 hover:bg-purple-950/40 transition-all"
+          >
+            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+            </svg>
+          </button>
 
-          <div className="relative group">
-            <div className="absolute -inset-1 rounded-2xl bg-pink-600/30 blur-lg group-hover:bg-pink-600/50 transition-all opacity-70"></div>
-            <div className="relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-[#0D121F]/90 shadow-xl backdrop-blur-md">
-              <svg className="h-7 w-7 sm:h-8 sm:w-8 text-slate-900 dark:text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
-              </svg>
-            </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            aria-label="Manage Instagram Account"
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.15] bg-[#0B0914]/90 text-white hover:border-purple-400/50 hover:bg-purple-950/40 transition-all"
+          >
+            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+            </svg>
+          </button>
+
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-label="Notifications"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full border border-purple-400/35 bg-[#120926]/95 text-[#C084FC] shadow-[0_0_20px_rgba(147,51,234,0.3)] hover:border-purple-400/70 transition-all"
+            >
+              <Bell className="h-5 w-5 fill-[#A855F7] text-[#C084FC]" />
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#EF4444] text-[10px] font-bold text-white ring-2 ring-black">
+                1
+              </span>
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl border border-white/[0.12] bg-[#0B0914] p-4 shadow-2xl z-50 text-xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
+                  <span className="font-semibold text-white">Notifications</span>
+                  <span className="text-[11px] text-purple-400 font-medium">1 New</span>
+                </div>
+                <div className="mt-3 rounded-xl border border-purple-500/25 bg-purple-950/30 p-3">
+                  <p className="font-semibold text-purple-200">Welcome to SMAP</p>
+                  <p className="mt-1 text-[11px] text-zinc-400 leading-relaxed">
+                    Ready to launch your Facebook &amp; Instagram advertising campaigns.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* 2. Create New Ad Campaign Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-4 sm:p-6 shadow-sm hover:border-purple-500/40 transition-all">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-white">
-              <Plus className="h-6 w-6" />
+      {/* 2. Create New Ad Campaign Banner Card */}
+      <div className="relative z-10 overflow-hidden rounded-2xl border border-white/[0.12] bg-[#09080E] px-4 py-3.5 sm:px-6 sm:py-4">
+        <div
+          className="pointer-events-none absolute -left-8 top-1/2 h-44 w-64 -translate-y-1/2 rounded-full opacity-55 blur-3xl"
+          style={{ background: 'radial-gradient(circle, rgba(139,61,255,0.5) 0%, transparent 70%)' }}
+        />
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-5">
+            <div className="shrink-0">
+              <MegaphoneArtwork className="h-[74px] w-[112px] sm:h-[82px] sm:w-[132px]" showRays={true} uid="banner" />
             </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h2 className="text-[19px] sm:text-[22px] font-bold tracking-tight text-white leading-snug">
                 Create New Ad Campaign
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                Launch your Facebook & Instagram ad campaign in minutes
+              </h2>
+              <p className="mt-0.5 text-[12px] sm:text-[13.5px] text-zinc-300/85">
+                Launch your Facebook &amp; Instagram ad campaign in minutes
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => onNavigate('create-ad')}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-purple-600/25 hover:bg-purple-500 active:scale-95 transition-all whitespace-nowrap self-start sm:self-center"
+            className="smap-purple-btn inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[14px] font-semibold text-white transition-all active:scale-95 whitespace-nowrap self-start sm:self-center shrink-0"
           >
-            <span>Create New Ad</span>
+            <span>Create Now</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Prominent Available Fund Balance Box (Requirements 1, 2, 7) */}
-      <div className="relative overflow-hidden rounded-3xl border border-purple-500/30 bg-gradient-to-br from-[#120D26] via-[#0E1324] to-[#0A0D18] p-5 sm:p-7 shadow-xl shadow-purple-950/20">
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-56 h-56 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-12 w-40 h-40 bg-pink-600/10 rounded-full blur-2xl pointer-events-none" />
+      {/* 3. Available Fund Balance Card */}
+      <div className="relative z-10 overflow-hidden rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-5 sm:px-6 sm:py-5">
+        <div
+          className="pointer-events-none absolute right-[20%] top-1/2 h-56 w-64 -translate-y-1/2 rounded-full opacity-55 blur-3xl"
+          style={{ background: 'radial-gradient(circle, rgba(147,51,234,0.48) 0%, transparent 72%)' }}
+        />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600/20 text-purple-400 border border-purple-500/30">
-                <Wallet className="h-4 w-4" />
-              </span>
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-300">
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+          {/* Left Wallet Info & Quick Add Chips */}
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Wallet className="h-5 w-5 text-[#A855F7]" />
+              <span className="text-[13px] font-semibold tracking-wider text-zinc-100 uppercase">
                 Available Fund Balance
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
-                <ShieldCheck className="h-3 w-3" />
+              <span className="inline-flex items-center rounded-full border border-emerald-500/45 bg-emerald-950/50 px-3 py-0.5 text-[11px] font-medium text-emerald-400">
                 Live Wallet
               </span>
             </div>
 
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-3xl sm:text-5xl font-black tracking-tight text-white tabular-nums">
-                ₹{walletBalance.toFixed(2)}
+            <div className="flex items-baseline gap-2.5 flex-wrap pt-0.5">
+              <span className="text-[38px] sm:text-[48px] font-bold tracking-tight text-white tabular-nums leading-none">
+                ₹{formattedBalance}
               </span>
-              <span className="text-xs font-bold text-purple-300 uppercase tracking-widest">
+              <span className="text-[18px] sm:text-[20px] font-semibold text-zinc-200 tracking-wide">
                 INR
               </span>
             </div>
 
-            <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
-              Add funds anytime before creating or launching advertising campaigns. Your balance is instantly available for campaign checkouts.
+            <p className="text-[12.5px] sm:text-[13.5px] text-zinc-300/85">
+              Add funds anytime for creating or launching advertising campaigns.
             </p>
 
-            {/* Quick top-up chips */}
-            <div className="flex items-center gap-2 pt-1 flex-wrap">
-              <span className="text-[11px] font-semibold text-slate-400">Quick Add:</span>
-              {[1, 10, 100, 200, 500, 1000].map((amt) => (
+            {/* Quick Add Chips */}
+            <div className="flex flex-wrap items-center gap-2 pt-1.5">
+              {[100, 500, 1000, 2000, 5000, 10000].map((amt) => (
                 <button
                   key={amt}
                   type="button"
@@ -259,7 +337,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                     setSelectedQuickAmount(amt);
                     setShowAddFundsModal(true);
                   }}
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-purple-600 text-white border border-white/10 hover:border-purple-500 transition-all active:scale-95"
+                  className="rounded-full border border-white/[0.16] bg-[#120F1C]/80 px-3.5 py-1.5 text-[12px] font-semibold text-zinc-100 hover:border-purple-400/60 hover:bg-purple-900/35 hover:text-white transition-all active:scale-95 tabular-nums whitespace-nowrap"
                 >
                   +₹{amt}
                 </button>
@@ -267,500 +345,405 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
+          {/* Center-Right Glowing 3D Wallet Artwork */}
+          <div className="hidden sm:flex items-center justify-center shrink-0">
+            <WalletArtwork className="h-[132px] w-[178px] lg:h-[144px] lg:w-[196px]" />
+          </div>
+
+          {/* Divider + Right Action Buttons */}
+          <div className="flex flex-col sm:flex-row md:flex-col gap-3 shrink-0 md:border-l md:border-white/[0.1] md:pl-5">
             <button
+              type="button"
               onClick={() => {
                 setSelectedQuickAmount(undefined);
                 setShowAddFundsModal(true);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-purple-600 px-6 py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-xl shadow-purple-600/35 hover:bg-purple-500 active:scale-95 transition-all whitespace-nowrap"
+              className="smap-purple-btn inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[14px] font-semibold text-white transition-all active:scale-95 whitespace-nowrap"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
               <span>Add Funds</span>
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate('wallet')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.2] bg-[#0D0B14] px-5 py-2.5 text-[13px] font-medium text-zinc-200 hover:border-purple-400/50 hover:text-white transition-all whitespace-nowrap"
             >
-              <Clock className="h-3.5 w-3.5 text-purple-400" />
+              <History className="h-4 w-4 text-zinc-300" />
               <span>Wallet History</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 3. Meta Advertising Account Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-4 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-white">
-              {/* Meta Loop Icon */}
-              <svg className="h-6 w-6 fill-current" viewBox="0 0 24 24">
-                <path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.879V14.89h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.989C18.343 21.129 22 16.99 22 12c0-5.523-4.477-10-10-10z"/>
-              </svg>
+      {/* 4. Meta Advertising Account Card */}
+      <div className="relative z-10 overflow-hidden rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-5 sm:px-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-4 sm:gap-5 min-w-0 flex-1">
+            <div className="pt-1 shrink-0">
+              <MetaLoopIcon className="h-10 w-14 sm:h-11 sm:w-16" />
             </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+
+            <div className="space-y-2 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="text-[17px] sm:text-[19px] font-bold text-white leading-tight">
                   Meta Advertising Account
                 </h3>
                 {metaConnection?.connected ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Meta Advertising Account — Connected
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-950/50 px-3 py-0.5 text-[11px] font-medium text-emerald-400">
+                    <Check className="h-3 w-3" strokeWidth={2.5} />
+                    <span>Connected</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center rounded-full bg-red-500/10 dark:bg-red-950/40 px-2.5 py-0.5 text-[10px] font-bold text-red-600 dark:text-red-400 border border-red-500/20">
+                  <span className="inline-flex items-center rounded-full border border-red-500/40 bg-red-950/40 px-3 py-0.5 text-[11px] font-medium text-red-400">
                     Not Connected
                   </span>
                 )}
               </div>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
+
+              <p className="text-[13px] text-zinc-300/85 max-w-xl leading-relaxed">
                 {metaConnection?.connected
                   ? 'Your server-side Meta connection is verified. Campaigns are authorized to publish to Facebook and Instagram automatically.'
-                  : 'Connect your Meta account to run Facebook & Instagram ads directly from SMAP. It\'s secure and only you can access your account.'}
+                  : "Connect your Meta account to run Facebook & Instagram ads directly from SMAP. It's secure and only you can access your account."}
               </p>
 
-              {/* Requirement 10: Clear connection status chips for Facebook + Instagram + Ad Account */}
+              {/* Status Chips */}
               {metaConnection?.connected && (
-                <div className="pt-1 flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/25 bg-blue-500/5 px-2.5 py-1 text-[11px] text-blue-600 dark:text-blue-400 font-medium">
-                    <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
-                    <span>Facebook Page: <strong>{metaConnection.page_name || 'Sahil Gupta'}</strong></span>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/35 bg-blue-950/40 px-3 py-1 text-[11px] font-medium text-blue-200">
+                    <svg className="h-3.5 w-3.5 text-[#1877F2] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                    </svg>
+                    <span className="truncate max-w-[200px]">
+                      Facebook Page: {metaConnection.page_name || 'Sahil Gupta'}
+                    </span>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-pink-500/25 bg-pink-500/5 px-2.5 py-1 text-[11px] text-pink-600 dark:text-pink-400 font-medium">
-                    <span className="h-1.5 w-1.5 rounded-full bg-pink-500"></span>
-                    <span>Instagram: <strong>@{metaConnection.instagram_username || 'ravi105065'}</strong></span>
+
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-pink-500/35 bg-pink-950/35 px-3 py-1 text-[11px] font-medium text-pink-200">
+                    <svg className="h-3.5 w-3.5 text-pink-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                    </svg>
+                    <span className="truncate max-w-[200px]">
+                      Instagram: {metaConnection.instagram_username || 'ravi105065'}
+                    </span>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/25 bg-purple-500/5 px-2.5 py-1 text-[11px] text-purple-600 dark:text-purple-400 font-medium">
-                    <span className="h-1.5 w-1.5 rounded-full bg-purple-500"></span>
-                    <span>Ad Account: <strong>{metaConnection.ad_account_name || 'SMAP Ads'}</strong> ({metaConnection.selected_ad_account_id || 'act_1627260695520511'})</span>
+
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/35 bg-purple-950/40 px-3 py-1 text-[11px] font-medium text-purple-200">
+                    <BarChart3 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                    <span className="truncate max-w-[260px]">
+                      Ad Account: {metaConnection.ad_account_name || 'SMAP Ads'} ({metaConnection.selected_ad_account_id || 'act_1627260695520511'})
+                    </span>
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 pt-0.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Verified via Meta Marketing API • Feed, Stories & Reels Placements Active</span>
+              <div className="flex items-center gap-2 pt-1 text-[12px] text-zinc-300/85">
+                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                <span>Verified via Meta Marketing API • Feeds, Stories &amp; Reels Placements Active</span>
               </div>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => onNavigate('profile')}
-            className="inline-flex items-center justify-center rounded-xl bg-purple-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-purple-600/25 hover:bg-purple-500 active:scale-95 transition-all whitespace-nowrap self-start sm:self-center"
+            className="smap-purple-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[13.5px] font-semibold text-white transition-all active:scale-95 whitespace-nowrap self-start md:self-center shrink-0"
           >
-            {metaConnection?.connected ? 'Manage Account' : 'Connect Meta Account'}
+            <span>{metaConnection?.connected ? 'Manage Account' : 'Connect Account'}</span>
+            <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* 4. Four Metric Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5. 2x2 Metric Stat Cards Grid */}
+      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Total Campaigns */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate('my-campaigns')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 shadow-sm hover:border-purple-500/40 transition-all"
+          className="group flex items-center justify-between rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 text-left hover:border-purple-500/45 transition-all"
         >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-              <Layers className="h-4 w-4" />
+          <div className="flex items-start gap-4">
+            <div className="pt-0.5 text-[#A855F7]">
+              <Users className="h-7 w-7 fill-[#9333EA]/80 stroke-[#C084FC]" strokeWidth={1.6} />
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">
-            Total Campaigns
-          </p>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-            {totalCampaigns}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-            All registered drafts
-          </p>
-        </div>
-
-        {/* Active Campaigns */}
-        <div
-          onClick={() => onNavigate('my-campaigns')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 shadow-sm hover:border-purple-500/40 transition-all"
-        >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-              <Play className="h-4 w-4" />
-            </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">
-            Active Campaigns
-          </p>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-            {activeCampaigns}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-            Running on Meta
-          </p>
-        </div>
-
-        {/* Pending Review */}
-        <div
-          onClick={() => onNavigate('my-campaigns')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 shadow-sm hover:border-purple-500/40 transition-all"
-        >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-              <Clock className="h-4 w-4" />
-            </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">
-            Pending Review
-          </p>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-500 dark:text-amber-400 tabular-nums">
-            {pendingCampaigns}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-            Awaiting approval
-          </p>
-        </div>
-
-        {/* Completed */}
-        <div
-          onClick={() => onNavigate('my-campaigns')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 shadow-sm hover:border-purple-500/40 transition-all"
-        >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-          <p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">
-            Completed
-          </p>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-            {completedCampaigns}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-            Successfully finished
-          </p>
-        </div>
-      </div>
-
-      {/* 5. Analytics Row (Total Spent + Campaign Performance) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Total Spent Trend */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 sm:p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-                  <Wallet className="h-4 w-4" />
-                </div>
-                <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
-                  Total Spent
+            <div>
+              <p className="text-[15px] font-medium text-zinc-200 leading-tight">Total Campaigns</p>
+              <div className="mt-1 flex items-center gap-2.5">
+                <span className="text-[28px] font-bold text-white tabular-nums leading-none">
+                  {totalCampaigns}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-emerald-400 tabular-nums">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  <span>{totalPct}%</span>
                 </span>
               </div>
-              <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60">
-                <span>Last 7 days</span>
-                <ChevronDown className="h-3 w-3" />
-              </div>
+              <p className="mt-1 text-[12px] text-zinc-300/80">All registered campaigns</p>
             </div>
+          </div>
+          <ChevronRight className="h-4 w-4 text-zinc-400 group-hover:translate-x-0.5 group-hover:text-white transition-all" />
+        </button>
 
-            <div className="mt-4">
-              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+        {/* Active Campaigns */}
+        <button
+          type="button"
+          onClick={() => onNavigate('my-campaigns')}
+          className="group flex items-center justify-between rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 text-left hover:border-purple-500/45 transition-all"
+        >
+          <div className="flex items-start gap-4">
+            <div className="pt-0.5 text-[#A855F7]">
+              <Play className="h-7 w-7 fill-[#9333EA] stroke-[#C084FC]" strokeWidth={1.4} />
+            </div>
+            <div>
+              <p className="text-[15px] font-medium text-zinc-200 leading-tight">Active Campaigns</p>
+              <div className="mt-1 flex items-center gap-2.5">
+                <span className="text-[28px] font-bold text-white tabular-nums leading-none">
+                  {activeCampaigns}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-emerald-400 tabular-nums">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  <span>{activePct}%</span>
+                </span>
+              </div>
+              <p className="mt-1 text-[12px] text-zinc-300/80">Running on Meta</p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 text-zinc-400 group-hover:translate-x-0.5 group-hover:text-white transition-all" />
+        </button>
+
+        {/* Pending Review */}
+        <button
+          type="button"
+          onClick={() => onNavigate('my-campaigns')}
+          className="group flex items-center justify-between rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 text-left hover:border-purple-500/45 transition-all"
+        >
+          <div className="flex items-start gap-4">
+            <div className="pt-0.5 text-[#A855F7]">
+              <Clock className="h-7 w-7 stroke-[#A855F7]" strokeWidth={2.2} />
+            </div>
+            <div>
+              <p className="text-[15px] font-medium text-zinc-200 leading-tight">Pending Review</p>
+              <div className="mt-1 text-[28px] font-bold text-white tabular-nums leading-none">
+                {pendingCampaigns}
+              </div>
+              <p className="mt-1 text-[12px] text-zinc-300/80">Awaiting approval</p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 text-zinc-400 group-hover:translate-x-0.5 group-hover:text-white transition-all" />
+        </button>
+
+        {/* Completed */}
+        <button
+          type="button"
+          onClick={() => onNavigate('my-campaigns')}
+          className="group flex items-center justify-between rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 text-left hover:border-purple-500/45 transition-all"
+        >
+          <div className="flex items-start gap-4">
+            <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-400 text-black shadow-[0_0_12px_rgba(52,211,153,0.35)]">
+              <Check className="h-4 w-4" strokeWidth={3} />
+            </div>
+            <div>
+              <p className="text-[15px] font-medium text-zinc-200 leading-tight">Completed</p>
+              <div className="mt-1 text-[28px] font-bold text-white tabular-nums leading-none">
+                {completedCampaigns}
+              </div>
+              <p className="mt-1 text-[12px] text-zinc-300/80">Successfully finished</p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 text-zinc-400 group-hover:translate-x-0.5 group-hover:text-white transition-all" />
+        </button>
+      </div>
+
+      {/* 6. Total Spent Card (Full Width) */}
+      <div className="relative z-10 rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="pt-0.5 text-[#A855F7]">
+              <Wallet className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-[16px] font-semibold text-white leading-tight">Total Spent</h3>
+              <div className="mt-1 text-[28px] font-bold text-white tabular-nums leading-tight">
                 ₹{totalSpent.toLocaleString('en-IN')}
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                {totalSpent > 0 ? 'Active Meta advertising spend' : 'Meta advertising spend (₹0 spent — wallet top-ups excluded)'}
+              <p className="mt-0.5 text-[12px] text-zinc-300/80">
+                Meta advertising spend (₹ spent - wallet top-ups excluded)
               </p>
             </div>
           </div>
 
-          {/* Glowing Purple Area Chart SVG */}
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-            <svg className="w-full h-24 overflow-visible" viewBox="0 0 400 90" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="spendGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8B5CF6" stopOpacity={totalSpent > 0 ? 0.4 : 0.05} />
-                  <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d={totalSpent > 0 ? "M 0,80 Q 70,75 140,55 T 280,45 T 400,20 L 400,90 L 0,90 Z" : "M 0,80 L 400,80 L 400,90 L 0,90 Z"}
-                fill="url(#spendGradient)"
-              />
-              <path
-                d={totalSpent > 0 ? "M 0,80 Q 70,75 140,55 T 280,45 T 400,20" : "M 0,80 L 400,80"}
-                fill="none"
-                stroke="#8B5CF6"
-                strokeWidth={totalSpent > 0 ? "2.5" : "1.5"}
-                strokeDasharray={totalSpent > 0 ? undefined : "4 4"}
-                strokeLinecap="round"
-              />
-              {totalSpent > 0 ? (
-                <>
-                  <circle cx="70" cy="75" r="3.5" fill="#8B5CF6" className="dark:filter dark:drop-shadow-[0_0_6px_#8B5CF6]" />
-                  <circle cx="140" cy="55" r="3.5" fill="#8B5CF6" className="dark:filter dark:drop-shadow-[0_0_6px_#8B5CF6]" />
-                  <circle cx="210" cy="52" r="3.5" fill="#8B5CF6" className="dark:filter dark:drop-shadow-[0_0_6px_#8B5CF6]" />
-                  <circle cx="280" cy="45" r="3.5" fill="#8B5CF6" className="dark:filter dark:drop-shadow-[0_0_6px_#8B5CF6]" />
-                  <circle cx="340" cy="35" r="3.5" fill="#8B5CF6" className="dark:filter dark:drop-shadow-[0_0_6px_#8B5CF6]" />
-                  <circle cx="400" cy="20" r="4.5" fill="#FFFFFF" stroke="#8B5CF6" strokeWidth="2.5" />
-                </>
-              ) : (
-                <>
-                  <circle cx="100" cy="80" r="2.5" fill="#8B5CF6" opacity="0.6" />
-                  <circle cx="200" cy="80" r="2.5" fill="#8B5CF6" opacity="0.6" />
-                  <circle cx="300" cy="80" r="2.5" fill="#8B5CF6" opacity="0.6" />
-                  <circle cx="400" cy="80" r="3" fill="#8B5CF6" />
-                </>
-              )}
-            </svg>
+          <div className="relative" ref={spendMenuRef}>
+            <button
+              type="button"
+              onClick={() => setSpendMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-[#0F0D18] px-3.5 py-1.5 text-[12px] font-medium text-zinc-200 hover:border-purple-400/50 transition-colors whitespace-nowrap"
+            >
+              <span>{PERIOD_LABELS[spendPeriod]}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+            </button>
+            {spendMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-36 rounded-xl border border-white/[0.12] bg-[#0D0A18] p-1 shadow-xl z-30">
+                {(['7d', '30d', 'all'] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setSpendPeriod(key);
+                      setSpendMenuOpen(false);
+                    }}
+                    className={`w-full rounded-lg px-3 py-1.5 text-left text-[12px] transition-colors ${
+                      spendPeriod === key
+                        ? 'bg-purple-600/30 text-purple-200 font-medium'
+                        : 'text-zinc-300 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {PERIOD_LABELS[key]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Campaign Performance Bar Chart */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 sm:p-6 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-                <BarChart3 className="h-4 w-4" />
-              </div>
-              <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
-                Campaign Performance
-              </span>
-            </div>
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60">
-              <span>Last 7 days</span>
-              <ChevronDown className="h-3 w-3" />
-            </div>
-          </div>
+        {/* Glowing horizontal purple line chart */}
+        <div className="mt-4 pt-1">
+          <div className="relative flex items-center gap-2">
+            <span className="text-[10px] text-zinc-500 font-mono leading-none">0</span>
+            <svg viewBox="0 0 700 44" className="h-10 w-full overflow-visible" preserveAspectRatio="none">
+              <defs>
+                <filter id="spendLineGlow" x="-10%" y="-80%" width="120%" height="260%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <radialGradient id="sunOrbGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+                  <stop offset="35%" stopColor="#C084FC" stopOpacity="0.9" />
+                  <stop offset="100%" stopColor="#9333EA" stopOpacity="0" />
+                </radialGradient>
+              </defs>
 
-          {/* Performance Bars matching reference */}
-          <div className="mt-8 flex items-end justify-between gap-3 h-28 px-2">
-            {[
-              { height: '35%', label: 'Mon' },
-              { height: '55%', label: 'Tue' },
-              { height: '40%', label: 'Wed' },
-              { height: '70%', label: 'Thu' },
-              { height: '90%', label: 'Fri' },
-              { height: '65%', label: 'Sat' },
-              { height: '80%', label: 'Sun' },
-            ].map((bar, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2 group">
-                <div className="w-full bg-slate-100 dark:bg-slate-900/80 rounded-t-lg h-24 flex items-end justify-center p-1">
-                  <div
-                    style={{ height: bar.height }}
-                    className="w-full rounded-t-md bg-gradient-to-t from-purple-700 to-purple-400 group-hover:brightness-125 transition-all shadow-sm shadow-purple-600/30"
+              <polyline
+                points={spendNodeY.map((y, idx) => `${Math.round((idx / 6) * 692) + 4},${y}`).join(' ')}
+                fill="none"
+                stroke="#9333EA"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter="url(#spendLineGlow)"
+              />
+
+              {spendNodeY.map((y, idx) => {
+                const cx = Math.round((idx / 6) * 692) + 4;
+                const isLast = idx === 6;
+                return isLast ? (
+                  <g key={idx}>
+                    <circle cx={cx} cy={y} r="10" fill="url(#sunOrbGlow)" />
+                    <circle cx={cx} cy={y} r="4.2" fill="#FFFFFF" stroke="#A855F7" strokeWidth="1.5" />
+                  </g>
+                ) : (
+                  <circle
+                    key={idx}
+                    cx={cx}
+                    cy={y}
+                    r="3.2"
+                    fill="#C084FC"
+                    filter="url(#spendLineGlow)"
                   />
-                </div>
-                <span className="text-[10px] text-slate-400 font-medium">{bar.label}</span>
-              </div>
+                );
+              })}
+            </svg>
+          </div>
+          <div className="mt-1 grid grid-cols-7 pl-4 text-center text-[11px] font-medium text-zinc-300/85">
+            {WEEK_LABELS.map((day) => (
+              <span key={day}>{day}</span>
             ))}
           </div>
         </div>
       </div>
 
-      {/* 6. Choose Your Plan Section (Pricing Cards) */}
-      <div id="pricing-plans" className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="text-amber-500">
-              <Crown className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                Choose Your Plan
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Select a plan that fits your business needs. More campaigns, more growth.
-              </p>
-            </div>
+      {/* 7. Campaign Performance Card (Full Width) */}
+      <div className="relative z-10 rounded-2xl border border-white/[0.12] bg-[#09080E] px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <BarChart3 className="h-6 w-6 text-[#A855F7]" />
+            <h3 className="text-[16px] font-semibold text-white">Campaign Performance</h3>
           </div>
-          <span className="self-start sm:self-center px-3 py-1 rounded-full text-[11px] font-semibold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/50">
-            Most Popular Plan
-          </span>
-        </div>
 
-        {/* 4 Pricing Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {packages.map((pkg) => (
-            <div
-              key={pkg.id}
-              className={`relative rounded-2xl flex flex-col justify-between p-5 transition-all ${
-                pkg.popular
-                  ? 'border-2 border-purple-500 bg-white dark:bg-[#0D121F] shadow-xl shadow-purple-600/10'
-                  : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] hover:border-slate-300 dark:hover:border-slate-700 shadow-sm'
-              }`}
+          <div className="relative" ref={perfMenuRef}>
+            <button
+              type="button"
+              onClick={() => setPerfMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-[#0F0D18] px-3.5 py-1.5 text-[12px] font-medium text-zinc-200 hover:border-purple-400/50 transition-colors whitespace-nowrap"
             >
-              {pkg.popular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-purple-600 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-md shadow-purple-600/30">
-                  Most Popular
-                </div>
-              )}
-
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className={`p-1.5 rounded-lg ${pkg.popular ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-400'}`}>
-                    {pkg.icon}
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                    {pkg.name}
-                  </h4>
-                </div>
-
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-                    ₹{pkg.price}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">/package</span>
-                </div>
-
-                <div className="mt-1 text-xs font-semibold text-purple-600 dark:text-purple-400">
-                  {pkg.duration}
-                </div>
-
-                <div className="mt-5 space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800/80">
-                  {pkg.features.map((feat, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                      <Check className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-6 pt-2">
-                <button
-                  onClick={() => handleChoosePackage(pkg.id)}
-                  className={`w-full inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all active:scale-95 ${
-                    pkg.popular
-                      ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30 hover:bg-purple-500'
-                      : 'border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <span>Choose Plan</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 7. Recent Advertising Campaigns Section */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D121F] p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300">
-              <Layers className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                Recent Advertising Campaigns
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Track status, review progress, and manage your campaigns.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => onNavigate('my-campaigns')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
-          >
-            <span>View All</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {campaigns.length === 0 ? (
-          /* Empty State matching reference */
-          <div className="py-12 sm:py-16 text-center space-y-3">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-900/80 text-slate-400">
-              <Box className="h-7 w-7" />
-            </div>
-            <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              No campaigns created yet
-            </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              Launch your first Facebook & Instagram campaign using our streamlined builder.
-            </p>
-            <div className="pt-2">
-              <button
-                onClick={() => onNavigate('create-ad')}
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-purple-600/25 hover:bg-purple-500 active:scale-95 transition-all"
-              >
-                <span>Create Your First Campaign</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* Campaigns List Table */
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800/80 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="pb-3 font-medium">Campaign</th>
-                  <th className="pb-3 font-medium">Package</th>
-                  <th className="pb-3 font-medium">Status</th>
-                  <th className="pb-3 font-medium">Duration</th>
-                  <th className="pb-3 text-right font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40">
-                {campaigns.slice(0, 5).map((cmp) => (
-                  <tr key={cmp.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors">
-                    <td className="py-3 font-medium text-slate-900 dark:text-white">
-                      {cmp.headline || cmp.business_name || 'Ad Campaign'}
-                    </td>
-                    <td className="py-3 text-slate-600 dark:text-slate-300 capitalize">
-                      {cmp.package_id
-                        ? String(cmp.package_id).replace('pkg_', '').replace(/_/g, ' ')
-                        : cmp.objective
-                        ? `${String(cmp.objective).toLowerCase()} campaign`
-                        : 'Custom Campaign'}
-                    </td>
-                    <td className="py-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        cmp.status === 'ACTIVE'
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                          : cmp.status === 'COMPLETED'
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                      }`}>
-                        {(cmp.status || 'DRAFT').replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="py-3 text-slate-500 dark:text-slate-400">
-                      {cmp.duration_days
-                        ? `${cmp.duration_days} Days`
-                        : (cmp.package_id || '').includes('sprint')
-                        ? '5 Days'
-                        : (cmp.package_id || '').includes('growth')
-                        ? '10 Days'
-                        : (cmp.package_id || '').includes('business')
-                        ? '14 Days'
-                        : '30 Days'}
-                    </td>
-                    <td className="py-3 text-right">
-                      <button
-                        onClick={() => onOpenCampaign(cmp.id)}
-                        className="text-purple-600 dark:text-purple-400 font-semibold hover:underline"
-                      >
-                        Manage
-                      </button>
-                    </td>
-                  </tr>
+              <span>{PERIOD_LABELS[perfPeriod]}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+            </button>
+            {perfMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-36 rounded-xl border border-white/[0.12] bg-[#0D0A18] p-1 shadow-xl z-30">
+                {(['7d', '30d', 'all'] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setPerfPeriod(key);
+                      setPerfMenuOpen(false);
+                    }}
+                    className={`w-full rounded-lg px-3 py-1.5 text-left text-[12px] transition-colors ${
+                      perfPeriod === key
+                        ? 'bg-purple-600/30 text-purple-200 font-medium'
+                        : 'text-zinc-300 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {PERIOD_LABELS[key]}
+                  </button>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
+        {/* Glowing Purple Vertical Bar Chart */}
+        <div className="mt-5">
+          <div className="relative grid grid-cols-7 items-end gap-3 sm:gap-5 h-[96px] px-1">
+            {renderedBars.map((bar, idx) => (
+              <div
+                key={bar.label}
+                className="relative flex h-full items-end justify-center group"
+                onMouseEnter={() => setHoveredBar(idx)}
+                onMouseLeave={() => setHoveredBar(null)}
+              >
+                {hoveredBar === idx && (
+                  <div className="pointer-events-none absolute -top-7 rounded-md border border-purple-500/40 bg-[#140B29] px-2 py-0.5 text-[10px] font-semibold text-purple-100 whitespace-nowrap shadow-lg">
+                    {bar.label}: {hasRealPerfBars ? `${bar.value} ads` : `${bar.heightPct}%`}
+                  </div>
+                )}
+                <div
+                  style={{
+                    height: `${bar.heightPct}%`,
+                    background: 'linear-gradient(180deg, #B86BFF 0%, #8B3DFF 52%, #6D28D9 100%)',
+                    boxShadow: hoveredBar === idx
+                      ? '0 -2px 22px rgba(168, 85, 247, 0.55)'
+                      : '0 -2px 14px rgba(139, 61, 255, 0.25)',
+                  }}
+                  className="w-full rounded-t-[6px] rounded-b-[2px] transition-all duration-200 group-hover:brightness-110"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2.5 grid grid-cols-7 gap-3 sm:gap-5 px-1 text-center text-[11px] font-medium text-zinc-300/85">
+            {renderedBars.map((bar) => (
+              <span key={bar.label}>{bar.label}</span>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Add Funds Modal */}
+      {/* Add Funds Modal (Preserved unchanged) */}
       <AddFundsModal
         isOpen={showAddFundsModal}
         onClose={() => setShowAddFundsModal(false)}
@@ -768,7 +751,6 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
         recommendedAmount={selectedQuickAmount}
         onSuccess={(newBal) => setWalletBalance(newBal)}
       />
-
     </div>
   );
 };

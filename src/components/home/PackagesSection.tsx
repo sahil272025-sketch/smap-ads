@@ -14,7 +14,13 @@ export const PackagesSection: React.FC<PackagesSectionProps> = ({ onSelectPackag
   useEffect(() => {
     api.getPackages()
       .then((res) => {
-        setPackages(res.packages);
+        const seen = new Set<string>();
+        const unique = (res.packages || []).filter((p: Package) => {
+          if (!p?.id || seen.has(p.id)) return false;
+          seen.add(p.id);
+          return true;
+        });
+        setPackages(unique);
       })
       .catch((err) => {
         console.error('Failed to load packages', err);

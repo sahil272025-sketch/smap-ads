@@ -54,7 +54,9 @@ async function runMetaActivationTests() {
     active: true,
     created_at: new Date().toISOString(),
   };
-  db.createPackage(testPkg);
+  if (!db.findPackageById('pkg_test_pro_1000')) {
+    db.createPackage(testPkg);
+  }
 
   // Setup test campaign
   const testCampaignId = `smap_cmp_test_${Date.now()}`;

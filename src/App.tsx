@@ -31,7 +31,8 @@ import { LegalModal } from './components/LegalModals';
 import { CampaignDetailsModal } from './components/dashboard/CampaignDetailsModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PolicyPage } from './components/home/PolicyPage';
-import { ArrowRight, User as UserIcon } from 'lucide-react';
+import { Menu, ArrowRight, User as UserIcon } from 'lucide-react';
+import { SmapBrandLogo } from './components/dashboard/DashboardArtwork';
 
 const getInitialTabFromLocation = (): string => {
   try {
@@ -193,6 +194,7 @@ const MainAppContent: React.FC = () => {
     'payments',
     'reports',
     'profile',
+    'support',
     'settings',
     'admin',
   ];
@@ -200,11 +202,11 @@ const MainAppContent: React.FC = () => {
   const isAuthenticatedWorkspace = user && dashboardTabs.includes(currentTab);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#080C14] text-slate-900 dark:text-slate-100 font-sans selection:bg-purple-500/30 selection:text-purple-200 transition-colors">
+    <div className={`min-h-screen flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200 transition-colors ${isAuthenticatedWorkspace ? 'bg-black text-white' : 'bg-slate-50 dark:bg-[#080C14] text-slate-900 dark:text-slate-100'}`}>
       
-      {/* If authenticated in workspace mode: Left Sidebar + TopHeader Layout */}
+      {/* If authenticated in workspace mode: Left Sidebar + Main Body Layout */}
       {isAuthenticatedWorkspace ? (
-        <div className="flex-1 flex min-h-screen w-full">
+        <div className="flex-1 flex min-h-screen w-full bg-black">
           {/* Left Sidebar matching reference image */}
           <Sidebar
             currentTab={currentTab}
@@ -212,24 +214,38 @@ const MainAppContent: React.FC = () => {
             mobileOpen={mobileMenuOpen}
             onCloseMobile={() => setMobileMenuOpen(false)}
             onViewPlans={() => {
-              setCurrentTab('dashboard');
-              setTimeout(() => {
-                const el = document.getElementById('pricing-plans');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }, 100);
+              setCurrentTab('create-ad');
             }}
           />
 
           {/* Right Main Body */}
-          <div className="flex-1 flex flex-col min-w-0">
-            {/* Top Header matching reference */}
-            <TopHeader
-              onToggleMobileMenu={() => setMobileMenuOpen(true)}
-              onNavigate={setCurrentTab}
-            />
+          <div className="flex-1 flex flex-col min-w-0 bg-black">
+            {/* On the main dashboard tab, match reference screenshot (no desktop search bar; slim mobile menu bar on < lg) */}
+            {currentTab === 'dashboard' ? (
+              <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-black/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="rounded-xl border border-white/[0.12] bg-[#0B0914] p-2 text-zinc-200 hover:text-white"
+                  aria-label="Open menu"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <div className="flex items-center gap-2">
+                  <SmapBrandLogo className="h-7 w-8" />
+                  <span className="text-base font-extrabold tracking-tight text-white">SMAP</span>
+                </div>
+                <div className="w-9" aria-hidden="true" />
+              </div>
+            ) : (
+              <TopHeader
+                onToggleMobileMenu={() => setMobileMenuOpen(true)}
+                onNavigate={setCurrentTab}
+              />
+            )}
 
             {/* Main Content Area */}
-            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+            <main className={`flex-1 w-full mx-auto ${currentTab === 'dashboard' ? 'px-4 py-4 sm:px-6 sm:py-5 max-w-[1220px]' : 'p-4 sm:p-6 lg:p-8 max-w-7xl'}`}>
               {currentTab === 'dashboard' && (
                 <CustomerDashboard
                   onNavigate={setCurrentTab}
@@ -273,6 +289,10 @@ const MainAppContent: React.FC = () => {
                 <ProfileView />
               )}
 
+              {currentTab === 'support' && (
+                <SupportView />
+              )}
+
               {currentTab === 'settings' && (
                 <SettingsView />
               )}
@@ -282,11 +302,13 @@ const MainAppContent: React.FC = () => {
               )}
             </main>
 
-            {/* Universal Footer */}
-            <Footer
-              onOpenLegal={(type) => setLegalModalType(type)}
-              onNavigate={setCurrentTab}
-            />
+            {/* Keep Footer on secondary workspace tabs; keep main dashboard matching reference screenshot cleanly */}
+            {currentTab !== 'dashboard' && (
+              <Footer
+                onOpenLegal={(type) => setLegalModalType(type)}
+                onNavigate={setCurrentTab}
+              />
+            )}
           </div>
         </div>
       ) : (

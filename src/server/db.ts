@@ -364,7 +364,8 @@ class DatabaseService {
       this.seedInitialData();
     }
 
-    // Ensure packages are present and match specifications
+    // Ensure packages are unique and match specifications
+    this.deduplicatePackages();
     this.ensureDefaultPackages();
 
     // Ensure canonical owner account exists with admin role and initial ₹0 balance
@@ -868,8 +869,33 @@ class DatabaseService {
   }
 
   // Packages
+  private deduplicatePackages() {
+    if (!Array.isArray(this.db.packages)) {
+      this.db.packages = [];
+      return;
+    }
+    const seen = new Set<string>();
+    const unique: Package[] = [];
+    for (const pkg of this.db.packages) {
+      if (!pkg || !pkg.id || seen.has(pkg.id)) continue;
+      seen.add(pkg.id);
+      unique.push(pkg);
+    }
+    if (unique.length !== this.db.packages.length) {
+      this.db.packages = unique;
+      this.save();
+    }
+  }
   public getPackages(onlyActive = true) {
-    return onlyActive ? this.db.packages.filter(p => p.active) : this.db.packages;
+    const seen = new Set<string>();
+    const list: Package[] = [];
+    for (const p of this.db.packages) {
+      if (!p || !p.id || seen.has(p.id)) continue;
+      if (onlyActive && !p.active) continue;
+      seen.add(p.id);
+      list.push(p);
+    }
+    return list;
   }
   public findPackageById(id: string): Package | undefined {
     if (!id) return undefined;
@@ -892,6 +918,12 @@ class DatabaseService {
     return undefined;
   }
   public createPackage(pkg: Package) {
+    const existingIdx = this.db.packages.findIndex(p => p.id === pkg.id);
+    if (existingIdx !== -1) {
+      this.db.packages[existingIdx] = { ...this.db.packages[existingIdx], ...pkg };
+      this.save();
+      return this.db.packages[existingIdx];
+    }
     this.db.packages.push(pkg);
     this.save();
     return pkg;
