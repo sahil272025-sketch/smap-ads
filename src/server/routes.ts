@@ -1590,7 +1590,9 @@ apiRouter.post('/meta/select-account', requireAuth, (req: AuthenticatedRequest, 
   }
 
   db.saveMetaConnection(connection);
-  res.json({ success: true, connection });
+  const { access_token: _omitToken, pages: rawPages, ...safeConnection } = connection;
+  const safePages = rawPages?.map(({ access_token: _pt, ...p }) => p);
+  res.json({ success: true, connection: { ...safeConnection, ...(safePages ? { pages: safePages } : {}) } });
 });
 
 apiRouter.post('/meta/select-page', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -1612,7 +1614,9 @@ apiRouter.post('/meta/select-page', requireAuth, (req: AuthenticatedRequest, res
     }
   }
   db.saveMetaConnection(connection);
-  res.json({ success: true, connection });
+  const { access_token: _omitToken, pages: rawPages, ...safeConnection } = connection;
+  const safePages = rawPages?.map(({ access_token: _pt, ...p }) => p);
+  res.json({ success: true, connection: { ...safeConnection, ...(safePages ? { pages: safePages } : {}) } });
 });
 
 apiRouter.post('/meta/select-instagram', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -1629,7 +1633,9 @@ apiRouter.post('/meta/select-instagram', requireAuth, (req: AuthenticatedRequest
     connection.instagram_username = igObj.username;
   }
   db.saveMetaConnection(connection);
-  res.json({ success: true, connection });
+  const { access_token: _omitToken, pages: rawPages, ...safeConnection } = connection;
+  const safePages = rawPages?.map(({ access_token: _pt, ...p }) => p);
+  res.json({ success: true, connection: { ...safeConnection, ...(safePages ? { pages: safePages } : {}) } });
 });
 
 apiRouter.delete('/meta/disconnect', requireAuth, (req: AuthenticatedRequest, res) => {

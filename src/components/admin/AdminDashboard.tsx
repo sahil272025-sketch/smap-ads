@@ -1029,19 +1029,28 @@ export const AdminDashboard: React.FC = () => {
                 </div>
                 <div className="flex justify-between border-b border-slate-800 pb-2.5">
                   <span className="text-slate-400">Server Token (META_ACCESS_TOKEN):</span>
-                  <span className="font-mono text-emerald-400 font-semibold">Configured & Active (Server-Side Secret)</span>
+                  <span className={`font-mono font-semibold ${metaStatus?.hasServerToken ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {metaStatus?.hasServerToken ? 'Configured (Server-Side Secret — Run Verify)' : 'Not Configured / Token Required'}
+                  </span>
                 </div>
                 <div className="flex justify-between border-b border-slate-800 pb-2.5">
                   <span className="text-slate-400">Target Ad Account:</span>
-                  <span className="font-mono text-white">SMAP Ads (act_1627260695520511)</span>
+                  <span className="font-mono text-white">
+                    {metaActivation?.assets?.adAccountName || 'SMAP Ads'} ({metaActivation?.assets?.adAccountId || 'act_1627260695520511'})
+                  </span>
                 </div>
                 <div className="flex justify-between border-b border-slate-800 pb-2.5">
                   <span className="text-slate-400">Target Facebook Page:</span>
-                  <span className="font-mono text-white">Sahil Gupta (128670460329078)</span>
+                  <span className="font-mono text-white">
+                    {metaActivation?.assets?.facebookPageName || 'Sahil Gupta'} ({metaActivation?.assets?.facebookPageId || '128670460329078'})
+                  </span>
                 </div>
                 <div className="flex justify-between border-b border-slate-800 pb-2.5">
                   <span className="text-slate-400">Target Instagram Account:</span>
-                  <span className="font-mono text-white">@ravi105065 (17841445164423927)</span>
+                  <span className="font-mono text-white">
+                    @{(metaActivation?.assets?.instagramUsername || 'sahils__pfounder').replace(/^@/, '')} (
+                    {metaActivation?.assets?.instagramId || 'Pending Meta API Verification'})
+                  </span>
                 </div>
                 <div className="flex justify-between border-b border-slate-800 pb-2.5">
                   <span className="text-slate-400">Meta Graph API Version:</span>

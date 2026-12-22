@@ -8,7 +8,6 @@ import { SchedulerService } from './src/server/schedulerService.js';
 import { CampaignQueueService } from './src/server/campaignQueue.js';
 import { renderPolicyHtml, registerPolicyRoutes } from './src/server/policyPages.js';
 import { RENDER_PRODUCTION_REDIRECT_URI, DEFAULT_GOOGLE_CLIENT_ID } from './src/server/authService.js';
-import { VERIFIED_META_ACCESS_TOKEN } from './src/server/metaTokenFallback.js';
 
 dotenv.config({ override: true });
 
@@ -36,13 +35,9 @@ if (!process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID.trim().length 
   process.env.GOOGLE_CLIENT_ID = DEFAULT_GOOGLE_CLIENT_ID;
 }
 
-// Ensure verified META_ACCESS_TOKEN is configured in process.env for all services
-if (!process.env.META_ACCESS_TOKEN) {
-  if (process.env.META_SYSTEM_USER_TOKEN && process.env.META_SYSTEM_USER_TOKEN.trim().length > 0) {
-    process.env.META_ACCESS_TOKEN = process.env.META_SYSTEM_USER_TOKEN.trim();
-  } else if (VERIFIED_META_ACCESS_TOKEN) {
-    process.env.META_ACCESS_TOKEN = VERIFIED_META_ACCESS_TOKEN;
-  }
+// Support META_SYSTEM_USER_TOKEN alias when META_ACCESS_TOKEN is not set
+if (!process.env.META_ACCESS_TOKEN && process.env.META_SYSTEM_USER_TOKEN?.trim()) {
+  process.env.META_ACCESS_TOKEN = process.env.META_SYSTEM_USER_TOKEN.trim();
 }
 
 // Verify and ensure Google OAuth redirect URI is configured

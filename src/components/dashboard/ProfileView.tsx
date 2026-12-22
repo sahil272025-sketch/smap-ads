@@ -62,7 +62,7 @@ export const ProfileView: React.FC = () => {
       const rep = await api.verifyMetaConnection();
       if (rep.isValid && rep.readyForCampaignCreation) {
         setVerificationResult(
-          `Verified: Ad Account "${rep.assets.adAccount.name}" (${rep.assets.adAccount.id}) is ACTIVE. Facebook Page "${rep.assets.facebookPage.name}" and Instagram "@${rep.assets.instagramAccount.username || 'ravi105065'}" are connected for Feed, Stories & Reels.`
+          `Verified: Ad Account "${rep.assets.adAccount.name}" (${rep.assets.adAccount.id}) is ACTIVE. Facebook Page "${rep.assets.facebookPage.name}" ${rep.assets.instagramAccount.verified && rep.assets.instagramAccount.username ? `and Instagram "@${rep.assets.instagramAccount.username}" (${rep.assets.instagramAccount.id}) are connected` : `is connected (Instagram @${rep.assets.instagramAccount.targetUsername || 'sahils__pfounder'} pending Meta API verification)`} for Feed, Stories & Reels.`
         );
         await refreshUser();
       } else {

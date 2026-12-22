@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Campaign, Package, Payment, MetaInsights } from '../../types';
 import { api } from '../../lib/api';
 import { StatusBadge } from './CustomerDashboard';
+import { useAuth } from '../../context/AuthContext';
 import {
   X,
   Facebook,
@@ -24,6 +25,7 @@ interface CampaignDetailsModalProps {
 }
 
 export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({ campaignId, onClose, onRefreshList }) => {
+  const { metaConnection } = useAuth();
   const [data, setData] = useState<{
     campaign: Campaign;
     package: Package;
@@ -580,7 +582,9 @@ export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({ camp
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Managed Delivery Assets:</span>
-                    <span className="text-slate-300 font-sans">Sahil Gupta (FB) · @ravi105065 (IG)</span>
+                    <span className="text-slate-300 font-sans">
+                      {metaConnection?.page_name || 'Sahil Gupta'} (FB) · @{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')} (IG)
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Scheduled End:</span>
@@ -590,7 +594,7 @@ export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({ camp
 
                 <div className="p-3 rounded-lg bg-slate-900/40 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
                   <span className="font-semibold text-slate-300 block mb-0.5">Asset & App Mode Transparency:</span>
-                  Ads currently run under SMAP verified assets (Facebook Page: Sahil Gupta, Instagram: @ravi105065). Meta Developer App is in Development Mode (live delivery to public requires Meta App Review for ads_management).
+                  Ads currently run under SMAP verified assets (Facebook Page: {metaConnection?.page_name || 'Sahil Gupta'}, Instagram: @{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}). Meta Developer App is in Development Mode (live delivery to public requires Meta App Review for ads_management).
                 </div>
 
               </div>

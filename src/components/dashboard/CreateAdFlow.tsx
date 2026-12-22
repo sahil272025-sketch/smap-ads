@@ -1097,7 +1097,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
         finalDestUrl = `https://wa.me/${waNumber}`;
       } else if (ctaCategory === 'instagram') {
         finalDestType = 'instagram';
-        const igHandle = metaConnection?.instagram_username || 'ravi105065';
+        const igHandle = (metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '');
         finalDestUrl = `https://instagram.com/${igHandle}`;
       } else {
         finalDestType = 'website';
@@ -1752,7 +1752,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                       </div>
                       <div>
                         <span className="font-bold text-slate-900 dark:text-white">
-                          @{metaConnection?.instagram_username || 'ravi105065'}
+                          @{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}
                         </span>
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-medium">
                           ✓ Verified Connected Account
@@ -1991,7 +1991,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                   <div>
                     <div className="flex items-center gap-1">
                       <span className="font-bold text-xs truncate max-w-[140px]">
-                        {previewPlacement.startsWith('instagram') ? 'ravi105065' : 'Sahil Gupta'}
+                        {previewPlacement.startsWith('instagram') ? (metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '') : (metaConnection?.page_name || 'Sahil Gupta')}
                       </span>
                       <span className="text-[10px] text-slate-400">•</span>
                       <span className="text-[10px] text-violet-500 font-semibold">Sponsored</span>
@@ -2045,7 +2045,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                       <div className="h-6 w-6 rounded-full bg-violet-600 flex items-center justify-center font-bold text-[10px]">
                         SG
                       </div>
-                      <span className="font-bold text-xs">@ravi105065</span>
+                      <span className="font-bold text-xs">@{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}</span>
                       <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded text-white font-medium">
                         Sponsored
                       </span>
@@ -2076,7 +2076,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                         : callToAction === 'SEND_WHATSAPP_MESSAGE'
                         ? (phoneNumber ? `WhatsApp: ${phoneNumber}` : 'WhatsApp Business')
                         : callToAction === 'INSTAGRAM_MESSAGE'
-                        ? `@${metaConnection?.instagram_username || 'ravi105065'}`
+                        ? `@${(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}`
                         : (() => {
                             try {
                               const u = new URL(destinationUrl.startsWith('http') ? destinationUrl : `https://${destinationUrl}`);
@@ -2115,7 +2115,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                 Facebook Page: <strong className="text-slate-700 dark:text-slate-300">Sahil Gupta</strong> (ID: 128670460329078)
               </p>
               <p className="text-[10px] text-slate-500">
-                Instagram Account: <strong className="text-slate-700 dark:text-slate-300">@ravi105065</strong> (Connected)
+                Instagram Account: <strong className="text-slate-700 dark:text-slate-300">@{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}</strong> ({metaConnection?.instagram_id ? 'Connected' : 'Pending Verification'})
               </p>
             </div>
           </div>
@@ -2742,7 +2742,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
                     : callToAction === 'SEND_WHATSAPP_MESSAGE'
                     ? `WhatsApp: ${phoneNumber || 'Business Chat'}`
                     : callToAction === 'INSTAGRAM_MESSAGE'
-                    ? `@${metaConnection?.instagram_username || 'ravi105065'} (Instagram Direct)`
+                    ? `@${(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')} (Instagram Direct)`
                     : destinationUrl}
                 </span>
               </div>
@@ -2783,7 +2783,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 flex justify-between">
                 <span>Identities:</span>
                 <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                  Sahil Gupta (FB) + @ravi105065 (IG)
+                  {metaConnection?.page_name || 'Sahil Gupta'} (FB) + @{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')} (IG)
                 </span>
               </div>
             </div>
@@ -2855,7 +2855,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
               </h4>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              The package price of <strong>₹{finalPrice}</strong> covers SMAP campaign management, audience setup, and Meta Marketing API orchestration. Campaign delivery is orchestrated through SMAP managed delivery assets (Facebook Page: <strong>Sahil Gupta</strong> & Instagram: <strong>@ravi105065</strong>) via connected Ad Account (<code>act_1627260695520511</code>). Meta Developer App is currently in Development Mode (live delivery to public requires Meta App Review for ads_management).
+              The package price of <strong>₹{finalPrice}</strong> covers SMAP campaign management, audience setup, and Meta Marketing API orchestration. Campaign delivery is orchestrated through SMAP managed delivery assets (Facebook Page: <strong>{metaConnection?.page_name || 'Sahil Gupta'}</strong> & Instagram: <strong>@{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}</strong>) via connected Ad Account (<code>{metaConnection?.selected_ad_account_id || 'act_1627260695520511'}</code>). Meta Developer App is currently in Development Mode (live delivery to public requires Meta App Review for ads_management).
             </p>
           </div>
 
@@ -3044,7 +3044,7 @@ export const CreateAdFlow: React.FC<CreateAdFlowProps> = ({
             <div className="p-3.5 flex justify-between items-center">
               <span className="text-slate-500">Attached Identities</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">
-                Facebook Page: Sahil Gupta • Instagram: @ravi105065
+                Facebook Page: {metaConnection?.page_name || 'Sahil Gupta'} • Instagram: @{(metaConnection?.instagram_username || 'sahils__pfounder').replace(/^@/, '')}
               </span>
             </div>
           </div>

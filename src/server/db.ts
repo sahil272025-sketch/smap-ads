@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { VERIFIED_META_ACCESS_TOKEN } from './metaTokenFallback.js';
 
 export interface User {
   id: string;
@@ -1005,54 +1004,60 @@ class DatabaseService {
     const custom = this.db.meta_connections.find(m => m.user_id === userId);
     if (custom) return custom;
 
-    // Use verified server-side META_ACCESS_TOKEN (or META_SYSTEM_USER_TOKEN alias) and verified Meta assets
+    // Use server-side META_ACCESS_TOKEN (or META_SYSTEM_USER_TOKEN alias) from environment variables only
     const envToken = (process.env.META_ACCESS_TOKEN || process.env.META_SYSTEM_USER_TOKEN)?.trim();
-    const fallbackToken = VERIFIED_META_ACCESS_TOKEN && VERIFIED_META_ACCESS_TOKEN.trim().length > 0 ? VERIFIED_META_ACCESS_TOKEN.trim() : null;
-    const serverToken = (envToken && !envToken.startsWith('EAAPxe7cUc6MBSgRem'))
-      ? envToken
-      : (fallbackToken || envToken || null);
-    if (serverToken && serverToken.length > 0) {
+    const serverToken = envToken && envToken.length > 0 ? envToken : null;
+    if (serverToken) {
+      const configuredAdAccount = (process.env.META_AD_ACCOUNT_ID || 'act_1627260695520511').trim();
+      const adAccountId = configuredAdAccount.startsWith('act_') ? configuredAdAccount : `act_${configuredAdAccount}`;
+      const adAccountNumeric = adAccountId.replace(/^act_/, '');
+      const pageId = (process.env.META_PAGE_ID || '128670460329078').trim();
+      const igUsername = (process.env.META_IG_USERNAME || 'sahils__pfounder').replace(/^@/, '').trim();
+      const igAccountId = process.env.META_IG_ACCOUNT_ID?.trim() || '';
+      const hasIgId = igAccountId.length > 0;
+
       return {
         id: `meta_conn_server_${userId || 'default'}`,
         user_id: userId,
-        meta_user_id: '128670460329078',
+        meta_user_id: pageId,
         meta_user_name: 'Sahil Gupta',
         access_token: serverToken,
         token_expires_at: new Date(Date.now() + 60 * 24 * 3600 * 1000).toISOString(),
         ad_accounts: [
           {
-            id: 'act_1627260695520511',
-            account_id: '1627260695520511',
+            id: adAccountId,
+            account_id: adAccountNumeric,
             name: 'SMAP Ads',
             currency: 'INR',
             account_status: 1,
           },
         ],
-        selected_ad_account_id: 'act_1627260695520511',
+        selected_ad_account_id: adAccountId,
         pages: [
           {
-            id: '128670460329078',
+            id: pageId,
             name: 'Sahil Gupta',
             category: 'Business',
             tasks: ['MANAGE', 'ADVERTISE'],
-            instagram_account_id: '17841445164423927',
-            instagram_username: 'ravi105065',
+            ...(hasIgId ? { instagram_account_id: igAccountId, instagram_username: igUsername } : {}),
           },
         ],
-        selected_page_id: '128670460329078',
-        page_id: '128670460329078',
+        selected_page_id: pageId,
+        page_id: pageId,
         page_name: 'Sahil Gupta',
-        instagram_accounts: [
-          {
-            id: '17841445164423927',
-            username: 'ravi105065',
-            name: 'ravi105065',
-            page_id: '128670460329078',
-          },
-        ],
-        selected_instagram_id: '17841445164423927',
-        instagram_id: '17841445164423927',
-        instagram_username: 'ravi105065',
+        instagram_accounts: hasIgId
+          ? [
+              {
+                id: igAccountId,
+                username: igUsername,
+                name: 'Sahil Gupta',
+                page_id: pageId,
+              },
+            ]
+          : [],
+        selected_instagram_id: hasIgId ? igAccountId : null,
+        instagram_id: hasIgId ? igAccountId : undefined,
+        instagram_username: igUsername,
         is_server_verified: true,
         created_at: '2026-10-08T13:41:00.000Z',
         updated_at: new Date().toISOString(),

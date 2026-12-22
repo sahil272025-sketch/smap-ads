@@ -426,7 +426,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
                       <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
                     </svg>
                     <span className="truncate max-w-[200px]">
-                      Instagram: {metaConnection.instagram_username || 'ravi105065'}
+                      Instagram: @{metaConnection.instagram_username ? metaConnection.instagram_username.replace(/^@/, '') : 'sahils__pfounder'}
                     </span>
                   </div>
 

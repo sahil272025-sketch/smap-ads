@@ -219,6 +219,16 @@ export interface MetaAssetAccess {
     verified: boolean;
     id: string | null;
     username: string | null;
+    name?: string | null;
+    targetUsername?: string;
+    availableAccounts?: Array<{ id: string; username: string; name?: string }>;
+    publishingCapabilities?: {
+      instagramBasic: boolean;
+      instagramContentPublish: boolean;
+      quotaUsage?: number | null;
+      quotaTotal?: number | null;
+      error?: string;
+    };
     statusText: string;
     notice: string;
     error?: string;

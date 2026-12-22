@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { db, Campaign, MetaConnection, MetaPage, MetaInstagramAccount } from './db.js';
 import { MetaVerificationReport, CampaignPreFlightResult, MetaActivationStatus } from '../types/index.js';
-import { VERIFIED_META_ACCESS_TOKEN } from './metaTokenFallback.js';
 
 export interface MetaConfigStatus {
   isConfigured: boolean;
@@ -122,22 +121,49 @@ export class MetaService {
   }
   public static getServerAccessToken(): string | null {
     const envToken = (process.env.META_ACCESS_TOKEN || process.env.META_SYSTEM_USER_TOKEN)?.trim();
-    const fallbackToken = VERIFIED_META_ACCESS_TOKEN?.trim();
+    return envToken && envToken.length > 0 ? envToken : null;
+  }
 
-    // The legacy User Access Token known to have expired on Oct 12, 2026:
-    const EXPIRED_TOKEN_PREFIX = 'EAAPxe7cUc6MBSgRem';
+  public static getConfiguredBusinessId(): string {
+    return (process.env.META_BUSINESS_ID || '986055813750158').trim();
+  }
 
-    // If an environment token is provided and is NOT the known expired legacy token, use it
-    if (envToken && envToken.length > 0 && !envToken.startsWith(EXPIRED_TOKEN_PREFIX)) {
-      return envToken;
+  public static getConfiguredAdAccountId(): string {
+    const raw = (process.env.META_AD_ACCOUNT_ID || 'act_1627260695520511').trim();
+    return raw.startsWith('act_') ? raw : `act_${raw}`;
+  }
+
+  public static getConfiguredPageId(): string {
+    return (process.env.META_PAGE_ID || '128670460329078').trim();
+  }
+
+  public static getConfiguredInstagramUsername(): string {
+    return (process.env.META_IG_USERNAME || 'sahils__pfounder').replace(/^@/, '').trim();
+  }
+
+  public static getConfiguredInstagramAccountId(): string | null {
+    const raw = process.env.META_IG_ACCOUNT_ID?.trim();
+    return raw && raw.length > 0 ? raw : null;
+  }
+
+  private static selectPreferredInstagramAccount(
+    accounts: Array<{ id: string; username?: string; name?: string }>,
+    preferredId?: string | null,
+    preferredUsername?: string | null
+  ): { id: string; username?: string; name?: string } | null {
+    if (!accounts.length) return null;
+    if (preferredId) {
+      const byId = accounts.find((a) => a.id === preferredId);
+      if (byId) return byId;
     }
-
-    // Otherwise, use the verified system user token
-    if (fallbackToken && fallbackToken.length > 0) {
-      return fallbackToken;
+    const cleanHandle = preferredUsername?.replace(/^@/, '').trim().toLowerCase();
+    if (cleanHandle) {
+      const byUsername = accounts.find(
+        (a) => (a.username || '').replace(/^@/, '').trim().toLowerCase() === cleanHandle
+      );
+      if (byUsername) return byUsername;
     }
-
-    return envToken || null;
+    return null;
   }
 
   private static getApiVersion(): string {
@@ -187,9 +213,13 @@ export class MetaService {
     const redirectUriConfigured = !!redirectUri && redirectUri.trim().length > 0;
     const isConfigured = hasServerToken || (appIdConfigured && appSecretConfigured && redirectUriConfigured);
 
-    let statusMessage = 'Integration Required: Meta App ID and App Secret must be configured in environment variables to enable live Facebook and Instagram OAuth & ad publishing.';
+    let statusMessage = 'Integration Required: META_ACCESS_TOKEN (or META_SYSTEM_USER_TOKEN) must be configured in environment variables to enable live Facebook and Instagram verification & ad publishing.';
     if (hasServerToken) {
-      statusMessage = 'Meta Marketing API server access token configured. Verified connection to SMAP Ads account, Facebook Page (Sahil Gupta), and Instagram Professional Account (@ravi105065) active.';
+      const igHandle = this.getConfiguredInstagramUsername();
+      const igId = this.getConfiguredInstagramAccountId();
+      statusMessage = igId
+        ? `Meta Marketing API server token configured. Target assets: SMAP Ads, Facebook Page (Sahil Gupta), and Instagram (@${igHandle}). Run connection verification to confirm live API status.`
+        : `Meta Marketing API server token configured. Target Instagram (@${igHandle}) ID will be resolved via Meta API verification.`;
     } else if (isConfigured) {
       statusMessage = 'Meta API credentials configured. Standard/Advanced Facebook App Review access required for live customer ads.';
     }
@@ -255,8 +285,10 @@ export class MetaService {
             verified: false,
             id: null,
             username: null,
+            targetUsername: this.getConfiguredInstagramUsername(),
+            availableAccounts: [],
             statusText: 'TOKEN_MISSING',
-            notice: 'META_ACCESS_TOKEN is not configured.',
+            notice: 'META_ACCESS_TOKEN is not configured in the server environment.',
           },
           metaApp: {
             verified: false,
@@ -296,8 +328,9 @@ export class MetaService {
       });
       const debugJson = await debugRes.json();
       const debugData = debugJson.data || {};
+      const debugError: string | undefined = debugJson.error?.message;
 
-      const isValid = Boolean(debugData.is_valid);
+      const isValid = Boolean(debugRes.ok && debugData.is_valid);
       const tokenType = debugData.type || null;
       const userId = debugData.user_id || null;
       const appId = debugData.app_id || null;
@@ -324,16 +357,24 @@ export class MetaService {
       }
 
       // 3. Fetch Facebook Pages (Sahil Gupta / SMAP)
+      const configuredPageId = this.getConfiguredPageId();
+      const configuredAdAccountId = this.getConfiguredAdAccountId();
+      const configuredBusinessId = this.getConfiguredBusinessId();
+      const targetIgUsername = this.getConfiguredInstagramUsername();
+      const targetIgId = this.getConfiguredInstagramAccountId();
+
       let pageData: any = null;
       let pageError: string | undefined;
+      let allPages: any[] = [];
       try {
         const pageRes = await fetch(
-          `${baseUrl}/me/accounts?fields=id,name,category,tasks,instagram_business_account{id,username},connected_instagram_account{id,username}`,
+          `${baseUrl}/me/accounts?fields=id,name,category,tasks,instagram_business_account{id,username,name},connected_instagram_account{id,username,name}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         const pageJson = await pageRes.json();
         if (pageRes.ok && Array.isArray(pageJson.data) && pageJson.data.length > 0) {
-          pageData = pageJson.data[0];
+          allPages = pageJson.data;
+          pageData = pageJson.data.find((p: any) => p.id === configuredPageId) || pageJson.data[0];
         } else if (pageJson.error) {
           pageError = pageJson.error.message;
         }
@@ -360,25 +401,81 @@ export class MetaService {
         appError = e.message;
       }
 
-      // 5. Check Instagram account linkage
-      let igAccount: any = null;
+      // 5. Discover all linked Instagram accounts across Ad Account, Pages, and Business Portfolio
+      const discoveredIgMap = new Map<string, { id: string; username: string; name?: string }>();
+      const registerIg = (entry: any) => {
+        if (!entry?.id) return;
+        const cleanUser = (entry.username || entry.name || entry.id).replace(/^@/, '');
+        if (!discoveredIgMap.has(entry.id)) {
+          discoveredIgMap.set(entry.id, {
+            id: String(entry.id),
+            username: cleanUser,
+            name: entry.name || undefined,
+          });
+        }
+      };
+
+      let igError: string | undefined;
       try {
-        if (adAccountData?.id) {
-          const igRes = await fetch(`${baseUrl}/${adAccountData.id}/instagram_accounts?fields=id,username`, {
+        for (const p of allPages) {
+          if (p.instagram_business_account) registerIg(p.instagram_business_account);
+          if (p.connected_instagram_account) registerIg(p.connected_instagram_account);
+        }
+
+        const adIdToQuery = adAccountData?.id || configuredAdAccountId;
+        if (adIdToQuery) {
+          const igRes = await fetch(`${baseUrl}/${adIdToQuery}/instagram_accounts?fields=id,username,name`, {
             headers: { Authorization: `Bearer ${token}` },
           });
           const igJson = await igRes.json();
-          if (igRes.ok && Array.isArray(igJson.data) && igJson.data.length > 0) {
-            igAccount = igJson.data[0];
+          if (igRes.ok && Array.isArray(igJson.data)) {
+            igJson.data.forEach(registerIg);
+          } else if (igJson.error && !igError) {
+            igError = igJson.error.message;
           }
         }
-        if (!igAccount && pageData?.instagram_business_account) {
-          igAccount = pageData.instagram_business_account;
-        } else if (!igAccount && pageData?.connected_instagram_account) {
-          igAccount = pageData.connected_instagram_account;
+
+        if (configuredBusinessId) {
+          for (const edge of ['owned_instagram_accounts', 'instagram_business_accounts', 'instagram_accounts']) {
+            const bizRes = await fetch(`${baseUrl}/${configuredBusinessId}/${edge}?fields=id,username,name`, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const bizJson = await bizRes.json();
+            if (bizRes.ok && Array.isArray(bizJson.data)) {
+              bizJson.data.forEach(registerIg);
+            }
+          }
         }
-      } catch {
-        // IG probe optional
+      } catch (e: any) {
+        igError = igError || e.message;
+      }
+
+      const availableIgAccounts = Array.from(discoveredIgMap.values());
+      const igAccount = this.selectPreferredInstagramAccount(availableIgAccounts, targetIgId, targetIgUsername);
+
+      // Probe Instagram publishing capabilities when target IG account is resolved
+      const instagramBasic = grantedScopes.includes('instagram_basic');
+      const instagramContentPublish = grantedScopes.includes('instagram_content_publish');
+      let quotaUsage: number | null = null;
+      let quotaTotal: number | null = null;
+      let publishingError: string | undefined;
+
+      if (igAccount?.id && instagramContentPublish) {
+        try {
+          const limitRes = await fetch(
+            `${baseUrl}/${igAccount.id}/content_publishing_limit?fields=quota_usage,config`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const limitJson = await limitRes.json();
+          if (limitRes.ok && Array.isArray(limitJson.data) && limitJson.data[0]) {
+            quotaUsage = limitJson.data[0].quota_usage ?? null;
+            quotaTotal = limitJson.data[0].config?.quota_total ?? null;
+          } else if (limitJson.error) {
+            publishingError = limitJson.error.message;
+          }
+        } catch (e: any) {
+          publishingError = e.message;
+        }
       }
 
       // Permissions check
@@ -419,10 +516,19 @@ export class MetaService {
       const readyForCampaignCreation = isValid && adAccountVerified && permissionsCheck.ads_management && permissionsCheck.ads_read;
 
       const recommendations: string[] = [];
-      if (!igVerified) {
+      if (!isValid && debugError) {
+        recommendations.push(`Meta access token invalid or expired: ${debugError}. Generate a new non-expiring System User token in Meta Business Settings and update META_ACCESS_TOKEN.`);
+      }
+      if (!igVerified && isValid) {
         recommendations.push(
-          'Connect an Instagram Professional Account to Facebook Page 128670460329078 to enable branded Instagram profile handles in ad creatives (Meta currently uses Facebook Page backing for Instagram placements).'
+          `Target Instagram account @${targetIgUsername} was not found among assets assigned to the current token. In Meta Business Settings -> System Users -> Assign Assets, grant this System User access to @${targetIgUsername} and link it to Facebook Page ${configuredPageId}.`
         );
+      }
+      if (isValid && !instagramBasic) {
+        recommendations.push('Token is missing "instagram_basic" permission required to read Instagram Business Account metadata.');
+      }
+      if (isValid && !instagramContentPublish) {
+        recommendations.push('Token is missing "instagram_content_publish" permission (only needed for organic Instagram post publishing; paid ads use ads_management + instagram_basic).');
       }
       if (!grantedScopes.includes('pages_manage_ads') && hasPageAdvertiseTask) {
         recommendations.push(
@@ -430,9 +536,17 @@ export class MetaService {
         );
       }
 
-      const summary = readyForCampaignCreation
-        ? `Meta Marketing API connection is VERIFIED and READY. Connected to Ad Account "${adAccountData?.name}" (${adAccountData?.id}) in ${adAccountData?.currency} with status ACTIVE. Valid payment methods confirmed (${capabilitiesCount} capabilities active). Facebook Page "${pageData?.name}" (${pageData?.id}) has ADVERTISE permissions. Instagram Professional Account "@${igAccount?.username || 'ravi105065'}" (${igAccount?.id || '17841445164423927'}) is linked and ready for Feed, Stories and Reels placements.`
-        : 'Meta connection active but requires additional asset or permission configuration.';
+      const igStatusText = !isValid
+        ? (debugError?.toLowerCase().includes('expired') ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID')
+        : (igVerified ? 'CONNECTED' : 'TARGET_NOT_FOUND');
+
+      const summary = !isValid
+        ? `Meta access token validation failed: ${debugError || 'Token is invalid or expired.'}`
+        : readyForCampaignCreation && igVerified
+        ? `Meta Marketing API connection is VERIFIED and READY. Ad Account "${adAccountData?.name}" (${adAccountData?.id}) is ACTIVE in ${adAccountData?.currency}. Facebook Page "${pageData?.name}" (${pageData?.id}) has ADVERTISE permissions. Instagram Business Account "@${igAccount!.username}" (${igAccount!.id}) is verified.`
+        : readyForCampaignCreation
+        ? `Meta Marketing API token is valid for Ad Account "${adAccountData?.name}" (${adAccountData?.id}), but target Instagram account "@${targetIgUsername}" was not returned by Meta API yet.`
+        : 'Meta connection requires a valid access token and asset/permission verification.';
 
       return {
         timestamp,
@@ -451,11 +565,15 @@ export class MetaService {
             name: adAccountData?.name || null,
             currency: adAccountData?.currency || null,
             accountStatus: adAccountData?.account_status ?? null,
-            statusText: adAccountData?.account_status === 1 ? 'ACTIVE' : (adAccountData?.account_status != null ? `STATUS_${adAccountData.account_status}` : 'UNKNOWN'),
+            statusText: !isValid
+              ? 'TOKEN_INVALID'
+              : adAccountData?.account_status === 1
+              ? 'ACTIVE'
+              : (adAccountData?.account_status != null ? `STATUS_${adAccountData.account_status}` : 'UNKNOWN'),
             hasPaymentMethods: hasValidPaymentMethods,
             canCreateCallAds,
             capabilitiesCount,
-            error: adAccountError,
+            error: adAccountError || (!isValid ? debugError : undefined),
           },
           facebookPage: {
             verified: pageVerified,
@@ -464,16 +582,29 @@ export class MetaService {
             category: pageData?.category || null,
             tasks: pageTasks,
             canAdvertise: hasPageAdvertiseTask,
-            error: pageError,
+            error: pageError || (!isValid ? debugError : undefined),
           },
           instagramAccount: {
             verified: igVerified,
             id: igAccount?.id || null,
             username: igAccount?.username || null,
-            statusText: igVerified ? 'CONNECTED' : 'NOT_LINKED',
-            notice: igVerified
-              ? `Connected Instagram Professional Account: @${igAccount.username}`
-              : 'No Instagram account directly linked to Page or Ad Account yet. Ads can run across Instagram placements using the Facebook Page backing.',
+            name: igAccount?.name || null,
+            targetUsername: targetIgUsername,
+            availableAccounts: availableIgAccounts,
+            publishingCapabilities: {
+              instagramBasic,
+              instagramContentPublish,
+              quotaUsage,
+              quotaTotal,
+              error: publishingError,
+            },
+            statusText: igStatusText,
+            notice: !isValid
+              ? `Cannot verify @${targetIgUsername} until a valid Meta access token is configured. ${debugError || ''}`.trim()
+              : igVerified
+              ? `Verified Instagram Professional Account: @${igAccount!.username} (ID: ${igAccount!.id})`
+              : `Target Instagram account @${targetIgUsername} not found via Meta API (${availableIgAccounts.length} other account(s) visible). Assign @${targetIgUsername} to the System User in Meta Business Settings.`,
+            error: igError || (!isValid ? debugError : undefined),
           },
           metaApp: {
             verified: appVerified,
@@ -682,12 +813,12 @@ export class MetaService {
         db.log('META_API', 'WARN', `Failed to fetch customer Facebook Pages: ${err?.message}`);
       }
 
-      // 5. Query Ad Accounts for linked Instagram Accounts (if not discovered via Pages)
-      if (adAccounts.length > 0 && instagramAccounts.length === 0) {
+      // 5. Query Ad Accounts for linked Instagram Accounts so all portfolio IG accounts are discoverable
+      if (adAccounts.length > 0) {
         try {
           for (const acc of adAccounts.slice(0, 3)) {
             const cleanAccId = acc.id.replace('act_', '');
-            const igRes = await fetch(`https://graph.facebook.com/${config.apiVersion}/act_${cleanAccId}/instagram_accounts?fields=id,username&access_token=${accessToken}`);
+            const igRes = await fetch(`https://graph.facebook.com/${config.apiVersion}/act_${cleanAccId}/instagram_accounts?fields=id,username,name&access_token=${accessToken}`);
             const igData = await igRes.json();
             if (igRes.ok && Array.isArray(igData.data)) {
               for (const ig of igData.data) {
@@ -695,7 +826,7 @@ export class MetaService {
                   instagramAccounts.push({
                     id: ig.id,
                     username: ig.username || ig.id,
-                    name: ig.username,
+                    name: ig.name || ig.username,
                   });
                 }
               }
@@ -706,8 +837,15 @@ export class MetaService {
         }
       }
 
-      const selectedPage = pages.length > 0 ? pages[0] : null;
-      const selectedIg = instagramAccounts.length > 0 ? instagramAccounts[0] : null;
+      const preferredIg = this.selectPreferredInstagramAccount(
+        instagramAccounts,
+        this.getConfiguredInstagramAccountId(),
+        this.getConfiguredInstagramUsername()
+      );
+      const selectedPage = pages.length > 0 ? (pages.find(p => p.id === this.getConfiguredPageId()) || pages[0]) : null;
+      const selectedIg = preferredIg
+        ? (instagramAccounts.find(ig => ig.id === preferredIg.id) || instagramAccounts[0])
+        : (instagramAccounts.length > 0 ? instagramAccounts[0] : null);
 
       return {
         success: true,
@@ -782,7 +920,7 @@ export class MetaService {
   /**
    * Safe Draft Campaign Creation in Meta Marketing API (Requirement 7 & 12)
    * Creates Meta Campaign and Ad Set in strictly 'PAUSED' status (safely non-delivering, zero budget spend)
-   * Connects Sahil Gupta Facebook Page (128670460329078) and ravi105065 Instagram Account (17841445164423927)
+   * Connects configured Facebook Page and Instagram Business Account (env-driven target: @sahils__pfounder)
    */
   public static async createDraftCampaignInMeta(campaign: Campaign, connection?: MetaConnection): Promise<{
     success: boolean;
@@ -806,11 +944,11 @@ export class MetaService {
     const config = this.getConfigStatus();
     const effectiveToken = connection?.access_token || this.getServerAccessToken();
 
-    const targetAdAccount = connection?.selected_ad_account_id || connection?.ad_accounts?.[0]?.id || 'act_1627260695520511';
-    const targetPageId = connection?.selected_page_id || connection?.page_id || connection?.pages?.[0]?.id || '128670460329078';
+    const targetAdAccount = connection?.selected_ad_account_id || connection?.ad_accounts?.[0]?.id || this.getConfiguredAdAccountId();
+    const targetPageId = connection?.selected_page_id || connection?.page_id || connection?.pages?.[0]?.id || this.getConfiguredPageId();
     const targetPageName = connection?.page_name || connection?.pages?.find(p => p.id === targetPageId)?.name || 'Sahil Gupta';
-    const targetIgId = connection?.selected_instagram_id || connection?.instagram_id || connection?.instagram_accounts?.[0]?.id || '17841445164423927';
-    const targetIgUser = connection?.instagram_username || connection?.instagram_accounts?.find(ig => ig.id === targetIgId)?.username || 'ravi105065';
+    const targetIgId = connection?.selected_instagram_id || connection?.instagram_id || this.getConfiguredInstagramAccountId() || '';
+    const targetIgUser = connection?.instagram_username || connection?.instagram_accounts?.find(ig => ig.id === targetIgId)?.username || this.getConfiguredInstagramUsername();
 
     const identities = {
       ad_account: targetAdAccount.startsWith('act_') ? targetAdAccount : `act_${targetAdAccount}`,
@@ -1307,13 +1445,22 @@ export class MetaService {
       actionableSteps.push('Generate a Long-Lived System User Access Token in Meta Business Manager and configure META_ACCESS_TOKEN.');
     }
 
+    const configuredAdAccountId = this.getConfiguredAdAccountId();
+    const configuredPageId = this.getConfiguredPageId();
+    const configuredIgId = this.getConfiguredInstagramAccountId() || '';
+    const configuredIgUsername = this.getConfiguredInstagramUsername();
+
     // 4. Check Ad Account & Billing
-    actionableSteps.push('Ensure Meta Ad Account act_1627260695520511 has an active payment method or prepaid balance with positive credit.');
+    actionableSteps.push(`Ensure Meta Ad Account ${configuredAdAccountId} has an active payment method or prepaid balance with positive credit.`);
 
     // 5. Connect Facebook Page & Instagram
-    actionableSteps.push('Verify Facebook Page 128670460329078 (Sahil Gupta) and Instagram Professional Account @ravi105065 are linked in Meta Business Suite.');
+    actionableSteps.push(`Verify Facebook Page ${configuredPageId} (Sahil Gupta) and Instagram Professional Account @${configuredIgUsername} are linked and assigned to the System User in Meta Business Suite.`);
 
-    const allPrerequisitesMet = liveSubmissionsEnabled && tokenConfigured && !isAppInDevMode;
+    if (!configuredIgId) {
+      blockers.push(`Instagram Business Account ID for @${configuredIgUsername} is not yet verified in META_IG_ACCOUNT_ID.`);
+    }
+
+    const allPrerequisitesMet = liveSubmissionsEnabled && tokenConfigured && !isAppInDevMode && Boolean(configuredIgId);
 
     return {
       liveSubmissionsEnabled,
@@ -1327,7 +1474,7 @@ export class MetaService {
       token: {
         configured: tokenConfigured,
         tokenType: 'SYSTEM_USER',
-        valid: tokenConfigured,
+        valid: false,
         expiresAt: null,
       },
       permissions: {
@@ -1340,16 +1487,16 @@ export class MetaService {
         missingForLive: isAppInDevMode ? ['ads_management (Advanced Access)', 'pages_manage_ads (Advanced Access)'] : [],
       },
       assets: {
-        adAccountId: 'act_1627260695520511',
+        adAccountId: configuredAdAccountId,
         adAccountName: 'SMAP Ads',
         adAccountStatus: 1,
         hasPaymentMethods: true,
         currency: 'INR',
-        facebookPageId: '128670460329078',
+        facebookPageId: configuredPageId,
         facebookPageName: 'Sahil Gupta',
         hasPageAdvertiseTask: true,
-        instagramId: '17841445164423927',
-        instagramUsername: 'ravi105065',
+        instagramId: configuredIgId,
+        instagramUsername: configuredIgUsername,
       },
       dryRunSupported: true,
       allPrerequisitesMet,
@@ -1462,8 +1609,8 @@ export class MetaService {
     }
 
     // 5. Facebook Page & Instagram connection
-    const targetPageId = connection?.selected_page_id || connection?.page_id || connection?.pages?.[0]?.id || '128670460329078';
-    const targetInstagramId = connection?.selected_instagram_id || connection?.instagram_id || connection?.instagram_accounts?.[0]?.id || '17841445164423927';
+    const targetPageId = connection?.selected_page_id || connection?.page_id || connection?.pages?.[0]?.id || this.getConfiguredPageId();
+    const targetInstagramId = connection?.selected_instagram_id || connection?.instagram_id || this.getConfiguredInstagramAccountId() || '';
     const pageConnected = Boolean(targetPageId);
     const instagramConnected = Boolean(targetInstagramId);
 
